@@ -1,0 +1,30 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet build CultureGuard.sln
+      - run: dotnet test tests/CultureGuard.Tests/CultureGuard.Tests.csproj --no-build
+      - run: dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
+      - name: Install the package built here
+        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.2.0-preview.1
+      - name: Check xUnit v3
+        run: ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe
+      - name: Check xUnit v2, NUnit and MSTest on .NET 8 and 10
+        run: python eng/check-adapters.py ./artifacts/tools/cultureguard${{ runner.os == 'Windows' && '.exe' || '' }}

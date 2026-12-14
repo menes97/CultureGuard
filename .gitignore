@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+.idea/
+.vscode/
+artifacts/
+*.user
+*.suo
+*.trx
+*.nupkg
+*.snupkg
+*.log
+cultureguard*.json
+.env
+__pycache__/

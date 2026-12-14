@@ -1,0 +1,62 @@
+using CultureGuard.Core;
+using CultureGuard.Models;
+using Xunit;
+
+namespace CultureGuard.Tests;
+
+public sealed class CultureValidatorTests
+{
+    [Fact]
+    public void ValidateAndNormalize_DefaultFourCultures_SucceedsAndNormalizesCasing()
+    {
+        IReadOnlyList<string> result = CultureValidator.ValidateAndNormalize(
+            ["en-us", "TR-TR", "de-DE", "ar-sa", "en-US"],
+            _ => null);
+
+        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, result);
+    }
+
+    [Fact]
+    public void ValidateAndNormalize_InvariantCulture_AllowedEvenInInvariantMode()
+    {
+        IReadOnlyList<string> result = CultureValidator.ValidateAndNormalize(
+            ["invariant"],
+            key => key == "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" ? "1" : null);
+
+        Assert.Equal(new[] { "invariant" }, result);
+    }
+
+    [Fact]
+    public void ValidateAndNormalize_NonInvariantInInvariantMode_ThrowsUnapplicableCulture()
+    {
+        CultureGuardException ex = Assert.Throws<CultureGuardException>(() =>
+            CultureValidator.ValidateAndNormalize(
+                ["tr-TR"],
+                key => key == "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" ? "true" : null));
+
+        Assert.Equal(CultureGuardErrorCode.UnapplicableCulture, ex.Code);
+    }
+
+    [Theory]
+    [InlineData("xx-INVALID")]
+    [InlineData("not a culture")]
+    [InlineData("tr_TR")]
+    [InlineData("zz-ZZ")]
+    [InlineData("")]
+    public void ValidateAndNormalize_InvalidOrUnknownCulture_ThrowsUnapplicableCulture(string invalidCulture)
+    {
+        CultureGuardException ex = Assert.Throws<CultureGuardException>(() =>
+            CultureValidator.ValidateAndNormalize([invalidCulture], _ => null));
+
+        Assert.Equal(CultureGuardErrorCode.UnapplicableCulture, ex.Code);
+    }
+
+    [Fact]
+    public void ValidateAndNormalize_EmptyList_ThrowsUnapplicableCulture()
+    {
+        CultureGuardException ex = Assert.Throws<CultureGuardException>(() =>
+            CultureValidator.ValidateAndNormalize([], _ => null));
+
+        Assert.Equal(CultureGuardErrorCode.UnapplicableCulture, ex.Code);
+    }
+}

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>cultureguard</ToolCommandName>
+    <PackageId>CultureGuard</PackageId>
+    <Version>0.2.0-preview.1</Version>
+    <Authors>menes97</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/menes97/CultureGuard</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/menes97/CultureGuard</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>testing;culture;globalization;xunit;nunit;mstest</PackageTags>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <Description>Local .NET 10 tool that runs existing xUnit v3 CLI and SDK-based net8.0+ VSTest (xUnit v2, NUnit, MSTest) test suites across multiple cultures in isolated processes without modifying source files.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CultureGuard.StartupHook\CultureGuard.StartupHook.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="CultureGuard.Tests" />
+  </ItemGroup>
+
+</Project>
