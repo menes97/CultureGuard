@@ -23,6 +23,10 @@ For a machine identifier, invariant casing or an ordinal comparison may be appro
 
 The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c8f0d8725659f1da5a1260f) uses invariant matching for built-in English rules and preserves culture-sensitive matching for custom rules.
 
+- [SmartFormat #552](https://github.com/axuno/SmartFormat/pull/552) fixed parsing of negative alignment and substring arguments under `ar-SA`. The format string uses an ASCII minus even when the local negative sign includes a directional mark.
+- [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) made a daylight saving time test parse its fixed timestamp with the invariant culture.
+- [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) made tests independent of localized diagnostic text and negative signs.
+
 ## Install the preview
 
 With the .NET 10 SDK installed, get [CultureGuard 0.3.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) and run it against a test project you trust.

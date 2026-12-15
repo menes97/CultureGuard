@@ -2,11 +2,15 @@
 
 Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. Örneğin `"file".ToUpper()` Türkçe ortamda `FİLE` üretir. Test `FILE` bekliyorsa diğer üç kültürde geçip yalnızca Türkçede kırılabilir.
 
-## Ana projeye alınan düzeltme
+## Ana projelere alınan düzeltmeler
 
 [Humanizer #2039](https://github.com/Humanizr/Humanizer/pull/2039), CultureGuard ile `tr-TR` altında test yaparken ortaya çıkan bir hatayı düzeltti. Humanizer İngilizce kurallarını ilk kez Türkçe ortamda yüklediğinde `"PSEUDOPODIUM".Pluralize()` çağrısı `PSEUDOPODIA` yerine `PSEUDOPODIUMS` döndürüyordu. Sonradan `en-US` ayarına geçmek önbellekteki kuralları değiştirmiyordu.
 
 [Birleşen düzeltmeyle](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c8f0d8725659f1da5a1260f) yerleşik İngilizce kurallar artık kültürden bağımsız eşleşiyor. Kullanıcının tanımladığı kurallar geçerli kültürü kullanmaya devam ediyor.
+
+- [SmartFormat #552](https://github.com/axuno/SmartFormat/pull/552) ile negatif hizalama ve alt dize parametreleri `ar-SA` altında doğru okunuyor. Yerel eksi işareti bir yön belirteci içerse bile biçim dizgesinde ASCII eksi işareti kullanılabiliyor.
+- [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) bir yaz saati testindeki sabit tarih ve saati kültürden bağımsız olarak ayrıştırıyor.
+- [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) testlerin yerel hata metinlerine ve eksi işaretine bağımlılığını giderdi.
 
 ## Ön sürümü kurun
 
