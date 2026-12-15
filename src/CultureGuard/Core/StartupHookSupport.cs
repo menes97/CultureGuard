@@ -1,3 +1,4 @@
+using CultureGuard.Cli;
 using CultureGuard.Models;
 
 namespace CultureGuard.Core;
@@ -25,7 +26,7 @@ public static class StartupHookSupport
     public const string MarkerFileEnvVar = "CULTUREGUARD_HOOK_MARKER_FILE";
     public const string TargetDirEnvVar = "CULTUREGUARD_HOOK_TARGET_DIR";
 
-    public static string ResolveHookAssemblyPath(string? baseDirectory = null)
+    public static string ResolveHookAssemblyPath(string? baseDirectory = null, CliLanguage language = CliLanguage.En)
     {
         string root = string.IsNullOrWhiteSpace(baseDirectory)
             ? AppContext.BaseDirectory
@@ -47,8 +48,8 @@ public static class StartupHookSupport
 
         throw new CultureGuardException(
             CultureGuardErrorCode.RunnerError,
-            $"VSTest kültür başlangıç kancası ({HookAssemblyFileName}) bulunamadı.",
-            $"Aranan yollar:{Environment.NewLine}{string.Join(Environment.NewLine, candidates)}");
+            CliMessages.StartupHookNotFound(language, HookAssemblyFileName),
+            CliMessages.StartupHookSearchedPaths(language, candidates));
     }
 
     public static Dictionary<string, string?> BuildEnvironmentVariables(
@@ -63,6 +64,11 @@ public static class StartupHookSupport
 
         return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
+            // VSTest can reset DefaultThreadCurrentUICulture after the startup hook
+            // if it inherits the SDK's UI language from the invoking shell.
+            ["DOTNET_CLI_UI_LANGUAGE"] = culture == "invariant" ? null : culture,
+            ["VSLANG"] = null,
+            ["PreferredUILang"] = null,
             [DotNetStartupHooksEnvVar] = mergedHooks,
             [CultureEnvVar] = culture,
             [MarkerFileEnvVar] = markerFilePath,
@@ -97,13 +103,14 @@ public static class StartupHookSupport
     public static StartupHookMarkerData ReadAndValidateMarker(
         string markerFilePath,
         string expectedCulture,
-        string processDiagnostics)
+        string processDiagnostics,
+        CliLanguage language = CliLanguage.En)
     {
         if (!File.Exists(markerFilePath))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"'{expectedCulture}' kültürü için DOTNET_STARTUP_HOOKS gerçek testhost sürecinde çalıştığını kanıtlayamadı (testhost marker dosyası oluşmadı).",
+                CliMessages.StartupHookMarkerMissing(language, expectedCulture),
                 processDiagnostics);
         }
 
@@ -116,13 +123,13 @@ public static class StartupHookSupport
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"'{expectedCulture}' kültürü için testhost marker dosyası okunamadı: '{markerFilePath}'.",
+                CliMessages.StartupHookMarkerReadError(language, expectedCulture, markerFilePath),
                 ex.Message,
                 ex);
         }
 
         StartupHookMarkerData marker = ParseMarkerContent(content);
-        ValidateMarker(marker, expectedCulture, processDiagnostics);
+        ValidateMarker(marker, expectedCulture, processDiagnostics, language);
         return marker;
     }
 
@@ -161,7 +168,8 @@ public static class StartupHookSupport
     internal static void ValidateMarker(
         StartupHookMarkerData marker,
         string expectedCulture,
-        string processDiagnostics)
+        string processDiagnostics,
+        CliLanguage language = CliLanguage.En)
     {
         if (!string.Equals(marker.Status, "ok", StringComparison.OrdinalIgnoreCase))
         {
@@ -172,7 +180,7 @@ public static class StartupHookSupport
 
             throw new CultureGuardException(
                 cultureError ? CultureGuardErrorCode.UnapplicableCulture : CultureGuardErrorCode.RunnerError,
-                $"testhost başlangıç kancası '{expectedCulture}' kültürünü uygularken hata bildirdi: {marker.Error ?? "bilinmeyen hata"}",
+                CliMessages.StartupHookReportedError(language, expectedCulture, marker.Error),
                 processDiagnostics);
         }
 
@@ -180,7 +188,7 @@ public static class StartupHookSupport
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"Başlangıç kancası işaretçisi gerçek bir testhost sürecine ait değil (host='{marker.Host}', entry='{marker.EntryAssembly}').",
+                CliMessages.StartupHookNonTestHost(language, marker.Host, marker.EntryAssembly),
                 processDiagnostics);
         }
 
@@ -195,12 +203,16 @@ public static class StartupHookSupport
 
         if (!matchesAll)
         {
-            string mismatchDetails =
-                $"Beklenen='{expectedName}', CurrentCulture='{marker.CurrentCulture}', CurrentUICulture='{marker.CurrentUICulture}', " +
-                $"DefaultThreadCurrentCulture='{marker.DefaultThreadCurrentCulture}', DefaultThreadCurrentUICulture='{marker.DefaultThreadCurrentUICulture}'.";
             throw new CultureGuardException(
                 CultureGuardErrorCode.UnapplicableCulture,
-                $"testhost içinde beklenen '{expectedCulture}' kültürü doğrulanamadı: {mismatchDetails}",
+                CliMessages.StartupHookCultureMismatch(
+                    language,
+                    expectedCulture,
+                    expectedName,
+                    marker.CurrentCulture,
+                    marker.CurrentUICulture,
+                    marker.DefaultThreadCurrentCulture,
+                    marker.DefaultThreadCurrentUICulture),
                 processDiagnostics);
         }
     }

@@ -17,6 +17,15 @@ Assert.Equal("FILE", "file".ToUpper());
 
 For a machine identifier, invariant casing or an ordinal comparison may be appropriate. For text meant for a reader, decide which culture the test should use.
 
+## Install the preview
+
+Download [CultureGuard.0.3.0-preview.1.nupkg](https://github.com/menes97/CultureGuard/releases/download/v0.3.0-preview.1/CultureGuard.0.3.0-preview.1.nupkg) into a new folder named `feed`. With the .NET 10 SDK installed, run these commands from its parent directory.
+
+```sh
+dotnet tool install CultureGuard --tool-path ./tools --source ./feed --version 0.3.0-preview.1
+./tools/cultureguard path/to/MyApp.Tests.csproj
+```
+
 ## Try it in a minute
 
 Install the .NET 10 SDK, then run the bundled examples.
@@ -28,7 +37,7 @@ dotnet run --project src/CultureGuard -- samples/CultureGuard.CultureProbe
 dotnet run --project src/CultureGuard -- samples/CultureGuard.SampleTests --json cultureguard.json
 ```
 
-The first command that runs tests should exit **0**. The second intentionally exits **1**. Open `cultureguard.json` and look for `CultureDependent` and `failingCultures`. Terminal messages are currently in Turkish. JSON field names are in English.
+The first command that runs tests should exit **0**. The second intentionally exits **1**. Open `cultureguard.json` and look for `CultureDependent` and `failingCultures`. Terminal output, help and error messages default to English; pass `--lang tr` for Turkish. Test cultures and JSON field names are unaffected by `--lang`.
 
 ## Run your own project
 
@@ -47,6 +56,7 @@ The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [a
 
 | Option | Effect |
 |---|---|
+| `--lang <en\|tr>` | CLI output language (default: `en`, use `tr` for Turkish) |
 | `--no-build` | Use existing build output |
 | `-c Release` | Change configuration from Debug |
 | `--timeout 180` | Allow 180 seconds per test process |
@@ -54,6 +64,35 @@ The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [a
 | `--json -` | Write JSON to stdout |
 
 Run only trusted projects. Builds and tests execute code with your permissions. Repeated runs can change files or external services. Reports can contain local paths, assertion messages and test data.
+
+## GitHub Action
+
+This repository ships a composite GitHub Action at the root ([`action.yml`](action.yml)) that builds CultureGuard directly from the action checkout (`github.action_path`) using `pwsh` on both Linux and Windows runners, with no public NuGet package dependency.
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+  - uses: actions/setup-dotnet@v4
+    with:
+      dotnet-version: |
+        8.0.x
+        10.0.x
+  - id: cultureguard
+    uses: menes97/CultureGuard@v0.3.0-preview.1
+    with:
+      project: tests/MyApp.Tests/MyApp.Tests.csproj
+      cultures: en-US,tr-TR,de-DE,ar-SA
+      framework: net8.0
+  - if: always() && steps.cultureguard.outputs.report != ''
+    uses: actions/upload-artifact@v4
+    with:
+      name: cultureguard-report
+      path: ${{ steps.cultureguard.outputs.report }}
+```
+
+- **Inputs:** `project` (required), `cultures` (optional, default `en-US,tr-TR,de-DE,ar-SA`), `framework` (optional target framework moniker).
+- **Outputs:** `report` — path to the generated JSON report file (populated even when findings cause exit code `1`; empty if an error occurs before report generation).
+- **Exit codes:** Propagates CultureGuard's exit code directly (`0` clean, `1` findings, `2` configuration/build/runner error).
 
 ## Read the result
 
@@ -65,18 +104,37 @@ A repeatable difference is a lead. It can be caused by the assertion itself, tes
 
 ## Findings from real projects
 
+- [UnitsNet #1759](https://github.com/angularsen/UnitsNet/pull/1759) shows how a directional mark before a minus sign can break a Json.NET round trip under ar-SA.
+- [Bogus #653](https://github.com/bchavez/Bogus/pull/653) shows how a Swedish test identifier can end up with 1390 as the birth year instead of 1970.
 - [Humanizer #2039](https://github.com/Humanizr/Humanizer/pull/2039) investigates how the culture used when initializing English inflection rules can influence later matches.
 - [NJsonSchema #1959](https://github.com/RicoSuter/NJsonSchema/pull/1959) covers the minus sign emitted for a negative `long` default in generated C#.
 
 These are proposed fixes. The links show their current review status.
 
-## Build and test
+## Local NuGet package and testing
+
+`CultureGuard` `0.3.0-preview.1` is packaged as a local .NET tool with no external NuGet dependencies:
 
 ```sh
 dotnet build CultureGuard.sln
 dotnet test tests/CultureGuard.Tests/CultureGuard.Tests.csproj --no-build
 dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
-dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.2.0-preview.1
 ```
 
-The install command uses the local build. For a CI example see [the workflow](.github/workflows/ci.yml). If you find a false positive, please include your runner, target framework, cultures and a minimal, sanitized example in an [issue](https://github.com/menes97/CultureGuard/issues).
+Install from the local feed into an isolated tool directory:
+
+```sh
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.3.0-preview.1
+./artifacts/tools/cultureguard --version
+./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe
+```
+
+Or install into a repository-local tool manifest (`dotnet-tools.json`):
+
+```sh
+dotnet new tool-manifest
+dotnet tool install CultureGuard --local --source artifacts/feed --version 0.3.0-preview.1
+dotnet tool run cultureguard -- samples/CultureGuard.CultureProbe
+```
+
+The commands above install the locally built package. For a CI example including composite action smoke checks see [the workflow](.github/workflows/ci.yml). If you find a false positive, please include your runner, target framework, cultures and a minimal, sanitized example in an [issue](https://github.com/menes97/CultureGuard/issues).

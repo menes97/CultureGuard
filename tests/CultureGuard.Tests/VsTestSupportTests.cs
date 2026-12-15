@@ -353,13 +353,17 @@ public sealed class VsTestSupportTests
     [Fact]
     public void CliParser_HelpText_DocumentsXunitV3AndClassicVsTestSupport()
     {
-        string help = CliParser.GetHelpText();
-        Assert.Contains("xUnit v3", help);
-        Assert.Contains("xUnit v2", help);
-        Assert.Contains("NUnit", help);
-        Assert.Contains("MSTest", help);
-        Assert.Contains("Microsoft.NET.Test.Sdk", help);
-        Assert.Contains("DOTNET_STARTUP_HOOKS", help);
+        foreach (CliLanguage lang in new[] { CliLanguage.En, CliLanguage.Tr })
+        {
+            string help = CliParser.GetHelpText(lang);
+            Assert.Contains("xUnit v3", help);
+            Assert.Contains("xUnit v2", help);
+            Assert.Contains("NUnit", help);
+            Assert.Contains("MSTest", help);
+            Assert.Contains("Microsoft.NET.Test.Sdk", help);
+            Assert.Contains("DOTNET_STARTUP_HOOKS", help);
+            Assert.Contains("--lang", help);
+        }
     }
 
     private sealed class FakeVsTestRunner(string fakeDllPath, bool writeMarker, bool failFilteredRuns) : IProcessRunner
@@ -423,7 +427,9 @@ public sealed class VsTestSupportTests
             ResultsDirectories.Add(resultsDir);
 
             Assert.NotNull(request.EnvironmentVariables);
+            Assert.Null(request.EnvironmentVariables["VSLANG"]);
             string culture = request.EnvironmentVariables![StartupHookSupport.CultureEnvVar]!;
+            Assert.Equal(culture == "invariant" ? null : culture, request.EnvironmentVariables["DOTNET_CLI_UI_LANGUAGE"]);
             string markerPath = request.EnvironmentVariables[StartupHookSupport.MarkerFileEnvVar]!;
             string startupHooks = request.EnvironmentVariables[StartupHookSupport.DotNetStartupHooksEnvVar]!;
             Assert.Contains(StartupHookSupport.HookAssemblyFileName, startupHooks, StringComparison.OrdinalIgnoreCase);

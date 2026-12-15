@@ -22,12 +22,13 @@ public sealed class CultureGuardOrchestrator
 
     public async Task<CultureGuardReport> ExecuteAsync(CliOptions options, CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<string> cultures = CultureValidator.ValidateAndNormalize(options.Cultures);
+        CliLanguage language = options.Language;
+        IReadOnlyList<string> cultures = CultureValidator.ValidateAndNormalize(options.Cultures, language: language);
         ProjectMetadata metadata = await _projectInspector.InspectAsync(options, cancellationToken);
         await _projectInspector.BuildAsync(metadata, options, cancellationToken);
 
         string? hookAssemblyPath = metadata.RunnerKind == TestRunnerKind.VsTest
-            ? StartupHookSupport.ResolveHookAssemblyPath(_hookBaseDirectory)
+            ? StartupHookSupport.ResolveHookAssemblyPath(_hookBaseDirectory, language)
             : null;
 
         string tempRoot = Path.Combine(
@@ -68,8 +69,8 @@ public sealed class CultureGuardOrchestrator
                 {
                     throw new CultureGuardException(
                         CultureGuardErrorCode.EmptyTestSuite,
-                        $"'{culture}' kültüründe çalıştırılan test sayısı 0 (boş test kümesi).",
-                        $"Komut: {runResult.CommandLine}");
+                        CliMessages.EmptyTestSuite(language, culture),
+                        CliMessages.CommandDetail(language, runResult.CommandLine));
                 }
 
                 pass1Runs.Add(runResult);
@@ -214,19 +215,21 @@ public sealed class CultureGuardOrchestrator
             markerFilePath,
             workingDir);
 
+        CliLanguage language = options.Language;
         ProcessRunResult procResult = await _processRunner.RunAsync(
             new ProcessRunRequest(
                 FileName: fileName,
                 Arguments: args,
                 WorkingDirectory: workingDir,
                 Timeout: TimeSpan.FromSeconds(options.TimeoutSeconds),
-                EnvironmentVariables: envVars),
+                EnvironmentVariables: envVars,
+                Language: language),
             cancellationToken);
 
-        string diagnostics = FormatProcessDiagnostics(procResult);
+        string diagnostics = FormatProcessDiagnostics(procResult, language);
 
         // Verify the startup hook genuinely executed inside testhost and applied all 4 culture properties.
-        StartupHookSupport.ReadAndValidateMarker(markerFilePath, culture, diagnostics);
+        StartupHookSupport.ReadAndValidateMarker(markerFilePath, culture, diagnostics, language);
 
         string? trxPath = ResolveTrxPath(resultsDir);
         if (trxPath is null)
@@ -235,17 +238,17 @@ public sealed class CultureGuardOrchestrator
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    $"VSTest çalıştırıcısı '{culture}' kültürünü uygulayamadı (çıkış kodu {procResult.ExitCode}).",
+                    CliMessages.VsTestCultureApplyFailed(language, culture, procResult.ExitCode),
                     diagnostics);
             }
 
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' (tur {passNumber}) için TRX raporu oluşmadı: '{resultsDir}'.",
+                CliMessages.VsTestTrxMissing(language, culture, passNumber, resultsDir),
                 diagnostics);
         }
 
-        ParsedAssemblyReport parsed = TrxParser.ParseFile(trxPath, culture);
+        ParsedAssemblyReport parsed = TrxParser.ParseFile(trxPath, culture, language);
 
         if (parsed.Errors > 0 || parsed.AssemblyErrors.Count > 0)
         {
@@ -255,7 +258,7 @@ public sealed class CultureGuardOrchestrator
 
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"'{culture}' (tur {passNumber}) sırasında VSTest çalıştırıcı hatası oluştu.",
+                CliMessages.VsTestRunnerError(language, culture, passNumber),
                 errorSummary);
         }
 
@@ -263,7 +266,7 @@ public sealed class CultureGuardOrchestrator
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"'{culture}' (tur {passNumber}) VSTest çalıştırıcısı başarısız test olmadığı halde çıkış kodu {procResult.ExitCode} döndürdü.",
+                CliMessages.VsTestUnexpectedExitCode(language, culture, passNumber, procResult.ExitCode),
                 diagnostics);
         }
 
@@ -330,22 +333,24 @@ public sealed class CultureGuardOrchestrator
         string workingDir = Path.GetDirectoryName(metadata.TargetPath)
             ?? Path.GetDirectoryName(metadata.ProjectPath)!;
 
+        CliLanguage language = options.Language;
         ProcessRunResult procResult = await _processRunner.RunAsync(
             new ProcessRunRequest(
                 FileName: fileName,
                 Arguments: args,
                 WorkingDirectory: workingDir,
-                Timeout: TimeSpan.FromSeconds(options.TimeoutSeconds)),
+                Timeout: TimeSpan.FromSeconds(options.TimeoutSeconds),
+                Language: language),
             cancellationToken);
 
         if (!File.Exists(xmlOutputPath))
         {
-            string details = FormatProcessDiagnostics(procResult);
+            string details = FormatProcessDiagnostics(procResult, language);
             if (procResult.ExitCode != 0 && LooksLikeCultureError(details))
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    $"xUnit v3 çalıştırıcısı '{culture}' kültürünü uygulayamadı (çıkış kodu {procResult.ExitCode}).",
+                    CliMessages.XunitCultureApplyFailed(language, culture, procResult.ExitCode),
                     details);
             }
 
@@ -353,17 +358,17 @@ public sealed class CultureGuardOrchestrator
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.MissingReport,
-                    $"'{culture}' (tur {passNumber}) için test çalıştırıcısı çıkış kodu {procResult.ExitCode} ile bitti ve XML raporu üretmedi.",
+                    CliMessages.XunitXmlMissingNonZeroExit(language, culture, passNumber, procResult.ExitCode),
                     details);
             }
 
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' (tur {passNumber}) çalıştırıldı ancak beklenen XML raporu oluşmadı: '{xmlOutputPath}'.",
+                CliMessages.XunitXmlMissingZeroExit(language, culture, passNumber, xmlOutputPath),
                 details);
         }
 
-        ParsedAssemblyReport parsed = XunitXmlParser.ParseFile(xmlOutputPath, culture);
+        ParsedAssemblyReport parsed = XunitXmlParser.ParseFile(xmlOutputPath, culture, language);
 
         if (parsed.Errors > 0 || parsed.AssemblyErrors.Count > 0)
         {
@@ -373,7 +378,7 @@ public sealed class CultureGuardOrchestrator
 
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"'{culture}' (tur {passNumber}) sırasında xUnit çalıştırıcı/derleme hatası oluştu.",
+                CliMessages.XunitRunnerError(language, culture, passNumber),
                 errorSummary);
         }
 
@@ -381,8 +386,8 @@ public sealed class CultureGuardOrchestrator
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"'{culture}' (tur {passNumber}) çalıştırıcısı başarısız test olmadığı halde çıkış kodu {procResult.ExitCode} döndürdü.",
-                FormatProcessDiagnostics(procResult));
+                CliMessages.XunitUnexpectedExitCode(language, culture, passNumber, procResult.ExitCode),
+                FormatProcessDiagnostics(procResult, language));
         }
 
         return new CultureRunResult(
@@ -536,9 +541,13 @@ public sealed class CultureGuardOrchestrator
             || output.Contains("invalid", StringComparison.OrdinalIgnoreCase)
             || output.Contains("CultureNotFoundException", StringComparison.OrdinalIgnoreCase));
 
-    private static string FormatProcessDiagnostics(ProcessRunResult result)
+    private static string FormatProcessDiagnostics(ProcessRunResult result, CliLanguage language)
     {
-        List<string> lines = [$"Komut: {result.CommandLine}", $"Çıkış kodu: {result.ExitCode}"];
+        List<string> lines =
+        [
+            CliMessages.CommandDetail(language, result.CommandLine),
+            CliMessages.ExitCodeDetail(language, result.ExitCode)
+        ];
         if (!string.IsNullOrWhiteSpace(result.StandardOutput))
         {
             lines.Add("--- stdout ---");

@@ -357,6 +357,22 @@ public sealed class EndToEndAcceptanceTests
 
         Assert.Equal(2, exitCode);
         Assert.Contains("[CultureGuard:UnapplicableCulture]", stderr.ToString());
+        Assert.Contains("not available or not recognized", stderr.ToString());
+    }
+
+    [Fact]
+    public async Task InvalidCulture_WithTurkishLang_ReturnsExitCode2WithTurkishError()
+    {
+        string root = FindCultureGuardRoot();
+        string probeProject = Path.Combine(root, "samples", "CultureGuard.CultureProbe", "CultureGuard.CultureProbe.csproj");
+
+        StringWriter stdout = new();
+        StringWriter stderr = new();
+        int exitCode = await Program.RunAsync([probeProject, "--cultures", "en-US,xx-INVALID", "--lang", "tr"], stdout, stderr, new ProcessRunner(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains("[CultureGuard:UnapplicableCulture]", stderr.ToString());
+        Assert.Contains("Uygulanamayan veya sistemde tanımlı olmayan kültür", stderr.ToString());
     }
 
     [Fact]
@@ -446,11 +462,12 @@ public sealed class EndToEndAcceptanceTests
             Assert.Equal(4, runner.TestInvocations); // Pass 1 only; no wasted Pass 2 rerun.
 
             string consoleText = stdout.ToString();
-            Assert.Contains("Toplam test                   : 20", consoleText);
-            Assert.Contains("Eşleşme belirsiz (hata değil) : 45", consoleText);
-            Assert.Contains("Karşılaştırma kaydı           : 50", consoleText);
-            Assert.Contains("Yalnız Bazı Kültürlerde Kırılanlar (0)", consoleText);
-            Assert.Contains("Eşleşme Belirsiz Olanlar (45)", consoleText);
+            Assert.Contains("Total tests                     : 20", consoleText);
+            Assert.Contains("Ambiguous match (not an error)  : 45", consoleText);
+            Assert.Contains("Comparison entries              : 50", consoleText);
+            Assert.Contains("Failed in Specific Cultures (0)", consoleText);
+            Assert.Contains("Ambiguous Matches (45)", consoleText);
+            Assert.Contains("JSON report written:", consoleText);
 
             using JsonDocument doc = JsonDocument.Parse(await File.ReadAllTextAsync(jsonPath, TestContext.Current.CancellationToken));
             JsonElement summary = doc.RootElement.GetProperty("summary");

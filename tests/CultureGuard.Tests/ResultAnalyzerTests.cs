@@ -99,10 +99,22 @@ public sealed class ResultAnalyzerTests
         StringWriter sw = new();
         TerminalReportWriter.Write(report, sw, verbose: true);
         string terminalOutput = sw.ToString();
-        Assert.Contains("Yalnız Bazı Kültürlerde Kırılanlar (1)", terminalOutput);
-        Assert.Contains("İkinci Çalıştırmada Tutarsız Olanlar (1)", terminalOutput);
-        Assert.Contains("Her Yerde Kırılanlar (1)", terminalOutput);
-        Assert.Contains("Atlananlar (1)", terminalOutput);
+        Assert.Contains("Multi-Culture Test Report", terminalOutput);
+        Assert.Contains("Failed in Specific Cultures (1)", terminalOutput);
+        Assert.Contains("Inconsistent on Rerun (1)", terminalOutput);
+        Assert.Contains("Failed Everywhere (1)", terminalOutput);
+        Assert.Contains("Skipped (1)", terminalOutput);
+        Assert.Contains("Passed Everywhere (1)", terminalOutput);
+
+        StringWriter swTr = new();
+        TerminalReportWriter.Write(report, swTr, verbose: true, CliLanguage.Tr);
+        string turkishOutput = swTr.ToString();
+        Assert.Contains("Çoklu Kültür Test Raporu", turkishOutput);
+        Assert.Contains("Yalnız Bazı Kültürlerde Kırılanlar (1)", turkishOutput);
+        Assert.Contains("İkinci Çalıştırmada Tutarsız Olanlar (1)", turkishOutput);
+        Assert.Contains("Her Yerde Kırılanlar (1)", turkishOutput);
+        Assert.Contains("Atlananlar (1)", turkishOutput);
+        Assert.Contains("Her Yerde Geçenler (1)", turkishOutput);
 
         string json = JsonReportWriter.Serialize(report);
         Assert.Contains("\"cultureDependent\": 1", json);
@@ -378,12 +390,22 @@ public sealed class ResultAnalyzerTests
         StringWriter sw = new();
         TerminalReportWriter.Write(report, sw, verbose: false);
         string terminalOutput = sw.ToString();
-        Assert.Contains("Toplam test                   : 25", terminalOutput);
-        Assert.Contains("Yalnız bazı kültürlerde kırılan: 0", terminalOutput);
-        Assert.Contains("Eşleşme belirsiz (hata değil) : 45", terminalOutput);
-        Assert.Contains("Karşılaştırma kaydı           : 55", terminalOutput);
-        Assert.Contains("Yalnız Bazı Kültürlerde Kırılanlar (0)", terminalOutput);
-        Assert.Contains("Eşleşme Belirsiz Olanlar (45)", terminalOutput);
+        Assert.Contains("Total tests                     : 25", terminalOutput);
+        Assert.Contains("Failed in specific cultures     : 0", terminalOutput);
+        Assert.Contains("Ambiguous match (not an error)  : 45", terminalOutput);
+        Assert.Contains("Comparison entries              : 55", terminalOutput);
+        Assert.Contains("Failed in Specific Cultures (0)", terminalOutput);
+        Assert.Contains("Ambiguous Matches (45)", terminalOutput);
+
+        StringWriter swTr = new();
+        TerminalReportWriter.Write(report, swTr, verbose: false, CliLanguage.Tr);
+        string turkishOutput = swTr.ToString();
+        Assert.Contains("Toplam test                   : 25", turkishOutput);
+        Assert.Contains("Yalnız bazı kültürlerde kırılan: 0", turkishOutput);
+        Assert.Contains("Eşleşme belirsiz (hata değil) : 45", turkishOutput);
+        Assert.Contains("Karşılaştırma kaydı           : 55", turkishOutput);
+        Assert.Contains("Yalnız Bazı Kültürlerde Kırılanlar (0)", turkishOutput);
+        Assert.Contains("Eşleşme Belirsiz Olanlar (45)", turkishOutput);
 
         string json = JsonReportWriter.Serialize(report);
         using JsonDocument doc = JsonDocument.Parse(json);

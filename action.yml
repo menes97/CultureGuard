@@ -1,0 +1,123 @@
+name: 'CultureGuard'
+description: 'Run .NET test projects across multiple cultures in isolated processes to detect culture-dependent failures.'
+inputs:
+  project:
+    description: 'Path to the .NET test project (.csproj) or a directory containing a single .csproj.'
+    required: true
+  cultures:
+    description: 'Comma-separated list of cultures to test (default: en-US,tr-TR,de-DE,ar-SA).'
+    required: false
+    default: 'en-US,tr-TR,de-DE,ar-SA'
+  framework:
+    description: 'Optional target framework moniker (e.g. net8.0 or net10.0) for multi-target test projects.'
+    required: false
+    default: ''
+outputs:
+  report:
+    description: 'Path to the generated CultureGuard JSON report file (empty if the run failed before producing a report).'
+    value: ${{ steps.run.outputs.report }}
+runs:
+  using: 'composite'
+  steps:
+    - id: run
+      name: Build and run CultureGuard
+      shell: pwsh
+      env:
+        CG_ACTION_PATH: ${{ github.action_path }}
+        CG_PROJECT: ${{ inputs.project }}
+        CG_CULTURES: ${{ inputs.cultures }}
+        CG_FRAMEWORK: ${{ inputs.framework }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $false
+
+        function Write-ReportOutput {
+            param([string]$PathValue)
+            if ([string]::IsNullOrWhiteSpace($env:GITHUB_OUTPUT)) {
+                return
+            }
+            $delimiter = "CG_REPORT_EOF_$([Guid]::NewGuid().ToString('N'))"
+            $payload = "report<<$delimiter`n$PathValue`n$delimiter`n"
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $payload, [System.Text.UTF8Encoding]::new($false))
+        }
+
+        if ([string]::IsNullOrWhiteSpace($env:CG_PROJECT)) {
+            [Console]::Error.WriteLine("[CultureGuard:InvalidArguments] Input 'project' is required.")
+            Write-ReportOutput ''
+            exit 2
+        }
+
+        if ([string]::IsNullOrWhiteSpace($env:CG_ACTION_PATH)) {
+            [Console]::Error.WriteLine('[CultureGuard:RunnerError] github.action_path is not set.')
+            Write-ReportOutput ''
+            exit 2
+        }
+
+        $toolProject = [System.IO.Path]::Combine($env:CG_ACTION_PATH, 'src', 'CultureGuard', 'CultureGuard.csproj')
+        if (-not (Test-Path -LiteralPath $toolProject)) {
+            [Console]::Error.WriteLine("[CultureGuard:ProjectNotFound] CultureGuard project not found at: $toolProject")
+            Write-ReportOutput ''
+            exit 2
+        }
+
+        $tempRoot = if (-not [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) {
+            $env:RUNNER_TEMP
+        } else {
+            [System.IO.Path]::GetTempPath()
+        }
+
+        $runId = [Guid]::NewGuid().ToString('N')
+        $workDir = [System.IO.Path]::Combine($tempRoot, "cultureguard-action-$runId")
+        $buildDir = [System.IO.Path]::Combine($workDir, 'bin')
+        $reportPath = [System.IO.Path]::Combine($workDir, 'cultureguard-report.json')
+        New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+
+        Push-Location -LiteralPath $env:CG_ACTION_PATH
+        try {
+            & dotnet build $toolProject -c Release -o $buildDir --nologo --verbosity minimal
+            $buildExitCode = $LASTEXITCODE
+        }
+        finally {
+            Pop-Location
+        }
+
+        if ($buildExitCode -ne 0) {
+            [Console]::Error.WriteLine("[CultureGuard:BuildFailed] Failed to build CultureGuard CLI from action source (exit code $buildExitCode).")
+            Write-ReportOutput ''
+            exit 2
+        }
+
+        $toolDll = [System.IO.Path]::Combine($buildDir, 'CultureGuard.dll')
+        if (-not (Test-Path -LiteralPath $toolDll)) {
+            [Console]::Error.WriteLine("[CultureGuard:BuildFailed] CultureGuard.dll was not produced at: $toolDll")
+            Write-ReportOutput ''
+            exit 2
+        }
+
+        $cliArgs = [System.Collections.Generic.List[string]]::new()
+        $cliArgs.Add('--project')
+        $cliArgs.Add($env:CG_PROJECT)
+
+        if (-not [string]::IsNullOrWhiteSpace($env:CG_CULTURES)) {
+            $cliArgs.Add('--cultures')
+            $cliArgs.Add($env:CG_CULTURES)
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($env:CG_FRAMEWORK)) {
+            $cliArgs.Add('--framework')
+            $cliArgs.Add($env:CG_FRAMEWORK)
+        }
+
+        $cliArgs.Add('--json')
+        $cliArgs.Add($reportPath)
+
+        & dotnet $toolDll @cliArgs
+        $exitCode = $LASTEXITCODE
+
+        if (Test-Path -LiteralPath $reportPath) {
+            Write-ReportOutput $reportPath
+        } else {
+            Write-ReportOutput ''
+        }
+
+        exit $exitCode

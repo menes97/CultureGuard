@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using CultureGuard.Cli;
 using CultureGuard.Models;
 
 namespace CultureGuard.Core;
@@ -9,7 +10,8 @@ public sealed record ProcessRunRequest(
     IReadOnlyList<string> Arguments,
     string WorkingDirectory,
     TimeSpan Timeout,
-    IReadOnlyDictionary<string, string?>? EnvironmentVariables = null);
+    IReadOnlyDictionary<string, string?>? EnvironmentVariables = null,
+    CliLanguage Language = CliLanguage.En);
 
 public sealed record ProcessRunResult(
     string CommandLine,
@@ -70,14 +72,14 @@ public sealed class ProcessRunner : IProcessRunner
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.RunnerError,
-                    $"Süreç başlatılamadı: {commandLine}");
+                    CliMessages.FailedToStartProcess(request.Language, commandLine));
             }
         }
         catch (Exception ex) when (ex is not CultureGuardException)
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"Süreç başlatılırken hata oluştu: {commandLine}",
+                CliMessages.ErrorStartingProcess(request.Language, commandLine),
                 ex.Message,
                 ex);
         }
@@ -97,7 +99,7 @@ public sealed class ProcessRunner : IProcessRunner
             TryKill(process);
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"Test süreci zaman aşımına uğradı ({request.Timeout.TotalSeconds:0} sn): {commandLine}");
+                CliMessages.ProcessTimedOut(request.Language, request.Timeout.TotalSeconds, commandLine));
         }
 
         stopwatch.Stop();

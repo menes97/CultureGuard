@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CultureGuard.Cli;
 using CultureGuard.Models;
 
 namespace CultureGuard.Core;
@@ -13,13 +14,14 @@ public static partial class CultureValidator
 
     public static IReadOnlyList<string> ValidateAndNormalize(
         IReadOnlyList<string> requestedCultures,
-        Func<string, string?>? getEnvironmentVariable = null)
+        Func<string, string?>? getEnvironmentVariable = null,
+        CliLanguage language = CliLanguage.En)
     {
         if (requestedCultures is null || requestedCultures.Count == 0)
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.UnapplicableCulture,
-                "En az bir geçerli kültür belirtilmelidir.");
+                CliMessages.AtLeastOneCultureRequired(language));
         }
 
         getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
@@ -35,7 +37,7 @@ public static partial class CultureValidator
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    "Boş kültür adı uygulanamaz.");
+                    CliMessages.EmptyCultureName(language));
             }
 
             if (string.Equals(trimmed, "invariant", StringComparison.OrdinalIgnoreCase))
@@ -51,24 +53,24 @@ public static partial class CultureValidator
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    $"Kültür '{trimmed}' uygulanamıyor: DOTNET_SYSTEM_GLOBALIZATION_INVARIANT etkin.",
-                    "Invariant globalization modunda yalnızca 'invariant' kültürü desteklenir.");
+                    CliMessages.InvariantGlobalizationEnabled(language, trimmed),
+                    CliMessages.InvariantGlobalizationDetails(language));
             }
 
             if (!Bcp47Pattern().IsMatch(trimmed))
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    $"Geçersiz kültür biçimi: '{trimmed}'.",
-                    "Geçerli BCP 47 kültür adı kullanın (ör. en-US, tr-TR, de-DE, ar-SA) veya 'invariant'.");
+                    CliMessages.InvalidCultureFormat(language, trimmed),
+                    CliMessages.InvalidCultureFormatDetails(language));
             }
 
             if (!KnownCultures.Value.TryGetValue(trimmed, out string? canonicalName))
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    $"Uygulanamayan veya sistemde tanımlı olmayan kültür: '{trimmed}'.",
-                    "Yalnızca işletim sisteminde / .NET ICU tablolarında tanımlı gerçek kültürler kabul edilir.");
+                    CliMessages.UnknownCulture(language, trimmed),
+                    CliMessages.UnknownCultureDetails(language));
             }
 
             try
@@ -78,14 +80,14 @@ public static partial class CultureValidator
                 {
                     throw new CultureGuardException(
                         CultureGuardErrorCode.UnapplicableCulture,
-                        $"Kültür '{trimmed}' beklenen ada çözümlenemedi.");
+                        CliMessages.UnresolvedCultureName(language, trimmed));
                 }
             }
             catch (CultureNotFoundException ex)
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnapplicableCulture,
-                    $"Kültür '{trimmed}' sistemde bulunamadı.",
+                    CliMessages.CultureNotFoundOnSystem(language, trimmed),
                     ex.Message,
                     ex);
             }

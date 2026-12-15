@@ -1,3 +1,4 @@
+using CultureGuard.Cli;
 using CultureGuard.Core;
 using CultureGuard.Models;
 using Xunit;
@@ -58,5 +59,12 @@ public sealed class CultureValidatorTests
             CultureValidator.ValidateAndNormalize([], _ => null));
 
         Assert.Equal(CultureGuardErrorCode.UnapplicableCulture, ex.Code);
+        Assert.Contains("At least one valid culture", ex.Message);
+
+        CultureGuardException trEx = Assert.Throws<CultureGuardException>(() =>
+            CultureValidator.ValidateAndNormalize([], _ => null, CliLanguage.Tr));
+
+        Assert.Equal(CultureGuardErrorCode.UnapplicableCulture, trEx.Code);
+        Assert.Contains("En az bir geçerli kültür", trEx.Message);
     }
 }

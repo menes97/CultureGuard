@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using CultureGuard.Cli;
 using CultureGuard.Models;
 
 namespace CultureGuard.Core;
@@ -14,13 +15,13 @@ public static class TrxParser
         string ClassName,
         string MethodName);
 
-    public static ParsedAssemblyReport ParseFile(string trxPath, string culture)
+    public static ParsedAssemblyReport ParseFile(string trxPath, string culture, CliLanguage language = CliLanguage.En)
     {
         if (!File.Exists(trxPath))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için TRX raporu oluşturulmadı: '{trxPath}'.");
+                CliMessages.ReportFileNotCreated(language, "TRX", culture, trxPath));
         }
 
         string trxContent;
@@ -32,7 +33,7 @@ public static class TrxParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için TRX raporu okunamadı: '{trxPath}'.",
+                CliMessages.ReportFileReadError(language, "TRX", culture, trxPath),
                 ex.Message,
                 ex);
         }
@@ -41,13 +42,13 @@ public static class TrxParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için TRX raporu boş: '{trxPath}'.");
+                CliMessages.ReportFileEmpty(language, "TRX", culture, trxPath));
         }
 
-        return ParseContent(trxContent, culture);
+        return ParseContent(trxContent, culture, language);
     }
 
-    public static ParsedAssemblyReport ParseContent(string trxContent, string culture)
+    public static ParsedAssemblyReport ParseContent(string trxContent, string culture, CliLanguage language = CliLanguage.En)
     {
         XDocument doc;
         try
@@ -58,7 +59,7 @@ public static class TrxParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için TRX raporu geçersiz XML içeriyor.",
+                CliMessages.ReportInvalidXml(language, "TRX", culture),
                 ex.Message,
                 ex);
         }
@@ -68,7 +69,7 @@ public static class TrxParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için TRX raporunda <TestRun> kök öğesi bulunamadı.");
+                CliMessages.ReportMissingElement(language, "TRX", culture, "TestRun"));
         }
 
         XNamespace ns = root.Name.Namespace;

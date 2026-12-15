@@ -11,7 +11,8 @@ public sealed record CliOptions(
     bool Verbose,
     int TimeoutSeconds,
     bool ShowHelp,
-    bool ShowVersion)
+    bool ShowVersion,
+    CliLanguage Language = CliLanguage.En)
 {
     public static readonly IReadOnlyList<string> DefaultCultures =
     [

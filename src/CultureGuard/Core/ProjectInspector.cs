@@ -19,7 +19,7 @@ public sealed class ProjectInspector
         _processRunner = processRunner;
     }
 
-    public static string ResolveProjectFile(string inputPath)
+    public static string ResolveProjectFile(string inputPath, CliLanguage language = CliLanguage.En)
     {
         string fullPath = Path.GetFullPath(inputPath);
 
@@ -30,14 +30,14 @@ public sealed class ProjectInspector
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.ProjectNotFound,
-                    $"Klasörde .csproj dosyası bulunamadı: '{fullPath}'.");
+                    CliMessages.NoCsprojInDirectory(language, fullPath));
             }
 
             if (csprojFiles.Length > 1)
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.InvalidArguments,
-                    $"Klasörde birden fazla .csproj dosyası bulundu ({csprojFiles.Length}). Lütfen doğrudan .csproj yolunu verin.");
+                    CliMessages.MultipleCsprojInDirectory(language, csprojFiles.Length));
             }
 
             return csprojFiles[0];
@@ -47,14 +47,14 @@ public sealed class ProjectInspector
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.ProjectNotFound,
-                $"Proje dosyası bulunamadı: '{fullPath}'.");
+                CliMessages.ProjectFileNotFound(language, fullPath));
         }
 
         if (!fullPath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.InvalidArguments,
-                $"Yalnızca .csproj dosyası desteklenir: '{fullPath}'.");
+                CliMessages.OnlyCsprojSupported(language, fullPath));
         }
 
         return fullPath;
@@ -62,7 +62,8 @@ public sealed class ProjectInspector
 
     public async Task<ProjectMetadata> InspectAsync(CliOptions options, CancellationToken cancellationToken = default)
     {
-        string projectPath = ResolveProjectFile(options.ProjectPath);
+        CliLanguage language = options.Language;
+        string projectPath = ResolveProjectFile(options.ProjectPath, language);
         string projectDir = Path.GetDirectoryName(projectPath)!;
 
         List<string> args =
@@ -97,18 +98,19 @@ public sealed class ProjectInspector
                 FileName: "dotnet",
                 Arguments: args,
                 WorkingDirectory: projectDir,
-                Timeout: TimeSpan.FromSeconds(options.TimeoutSeconds)),
+                Timeout: TimeSpan.FromSeconds(options.TimeoutSeconds),
+                Language: language),
             cancellationToken);
 
         if (result.ExitCode != 0)
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"MSBuild proje özellikleri okunamadı (çıkış kodu {result.ExitCode}): '{projectPath}'.",
+                CliMessages.MsBuildEvaluationFailed(language, result.ExitCode, projectPath),
                 CombineOutput(result.StandardOutput, result.StandardError));
         }
 
-        MsBuildEvaluationResult evaluation = ParseMsBuildEvaluationJson(result.StandardOutput);
+        MsBuildEvaluationResult evaluation = ParseMsBuildEvaluationJson(result.StandardOutput, language);
         Dictionary<string, string> props = evaluation.Properties;
 
         string targetFrameworks = props.GetValueOrDefault("TargetFrameworks", string.Empty).Trim();
@@ -121,7 +123,7 @@ public sealed class ProjectInspector
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.MultipleTargetFrameworks,
-                    $"Proje birden fazla hedef framework içeriyor ({targetFrameworks}). Tek hedef framework seçmek için '--framework <tfm>' kullanın.");
+                    CliMessages.MultipleTargetFrameworks(language, targetFrameworks));
             }
 
             if (string.IsNullOrEmpty(targetFramework) && tfms.Length == 1)
@@ -134,7 +136,7 @@ public sealed class ProjectInspector
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MultipleTargetFrameworks,
-                $"Projenin TargetFramework özelliği çözümlenemedi: '{projectPath}'.");
+                CliMessages.TargetFrameworkUnresolved(language, projectPath));
         }
 
         string outputType = props.GetValueOrDefault("OutputType", string.Empty).Trim();
@@ -142,14 +144,15 @@ public sealed class ProjectInspector
             projectPath,
             targetFramework,
             props,
-            evaluation.PackageReferences);
+            evaluation.PackageReferences,
+            language);
 
         string targetPath = props.GetValueOrDefault("TargetPath", string.Empty).Trim();
         if (string.IsNullOrEmpty(targetPath))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                $"Projenin TargetPath özelliği boş döndü: '{projectPath}'.");
+                CliMessages.TargetPathEmpty(language, projectPath));
         }
 
         string assemblyName = props.GetValueOrDefault("AssemblyName", Path.GetFileNameWithoutExtension(targetPath)).Trim();
@@ -169,14 +172,15 @@ public sealed class ProjectInspector
         string projectPath,
         string targetFramework,
         IReadOnlyDictionary<string, string> props,
-        IReadOnlySet<string> packageReferences)
+        IReadOnlySet<string> packageReferences,
+        CliLanguage language = CliLanguage.En)
     {
         string usingSdk = props.GetValueOrDefault("UsingMicrosoftNETSdk", string.Empty).Trim();
         if (string.Equals(usingSdk, "false", StringComparison.OrdinalIgnoreCase))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.UnsupportedRunner,
-                $"Yalnız SDK tabanlı .NET projeleri desteklenir: '{projectPath}'.");
+                CliMessages.OnlySdkProjectsSupported(language, projectPath));
         }
 
         bool hasXunitV3 = packageReferences.Contains("xunit.v3")
@@ -194,7 +198,7 @@ public sealed class ProjectInspector
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.UnsupportedRunner,
-                "Hedef projede Microsoft.Testing.Platform çalıştırıcısı etkin. CultureGuard yalnızca xUnit v3 yerel CLI ve Microsoft.NET.Test.Sdk tabanlı klasik VSTest çalıştırıcısını destekler.");
+                CliMessages.MtpRunnerUnsupported(language));
         }
 
         string outputType = props.GetValueOrDefault("OutputType", string.Empty).Trim();
@@ -218,8 +222,8 @@ public sealed class ProjectInspector
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnsupportedRunner,
-                    $"xUnit v3 test projesi çalıştırılabilir değil (OutputType='{outputType}', beklenen='Exe').",
-                    "xUnit v3 yerel CLI çalıştırıcısı '<OutputType>Exe</OutputType>' gerektirir.");
+                    CliMessages.XunitV3NotExecutable(language, outputType),
+                    CliMessages.XunitV3NotExecutableDetails(language));
             }
 
             return (TestRunnerKind.XunitV3Cli, TestFrameworkKind.XunitV3, false);
@@ -232,8 +236,8 @@ public sealed class ProjectInspector
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnsupportedRunner,
-                    $"Klasik VSTest çalıştırıcısı için Microsoft.NET.Test.Sdk paketi gereklidir: '{projectPath}'.",
-                    "xUnit v2, NUnit ve MSTest projelerinin Microsoft.NET.Test.Sdk kullanarak SDK tabanlı net8.0+ VSTest hedeflemesi gerekir.");
+                    CliMessages.VsTestMissingTestSdk(language, projectPath),
+                    CliMessages.VsTestMissingTestSdkDetails(language));
             }
 
             string tfIdentifier = props.GetValueOrDefault("TargetFrameworkIdentifier", string.Empty).Trim();
@@ -243,8 +247,8 @@ public sealed class ProjectInspector
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.UnsupportedRunner,
-                    $"Klasik VSTest desteği yalnızca SDK tabanlı net8.0 ve üstü hedefler için desteklenir (mevcut hedef: '{targetFramework}').",
-                    "net48 / netstandard / net6.0 / net7.0 hedefleri bu çalıştırıcıda desteklenmez.");
+                    CliMessages.VsTestUnsupportedTargetFramework(language, targetFramework),
+                    CliMessages.VsTestUnsupportedTargetFrameworkDetails(language));
             }
 
             TestFrameworkKind frameworkKind = hasXunitV2
@@ -266,8 +270,8 @@ public sealed class ProjectInspector
 
         throw new CultureGuardException(
             CultureGuardErrorCode.UnsupportedRunner,
-            $"Hedef proje desteklenen bir test projesi değil (OutputType='{outputType}', TargetFramework='{targetFramework}').",
-            "CultureGuard, xUnit v3 yerel CLI (<OutputType>Exe</OutputType>) veya SDK tabanlı net8.0+ Microsoft.NET.Test.Sdk kullanan klasik VSTest (xUnit v2, NUnit, MSTest) projelerini destekler.");
+            CliMessages.UnsupportedTestProject(language, outputType, targetFramework),
+            CliMessages.UnsupportedTestProjectDetails(language));
     }
 
     internal static bool IsSupportedVsTestTargetFramework(
@@ -339,13 +343,14 @@ public sealed class ProjectInspector
 
     public async Task BuildAsync(ProjectMetadata metadata, CliOptions options, CancellationToken cancellationToken = default)
     {
+        CliLanguage language = options.Language;
         if (options.NoBuild)
         {
             if (!File.Exists(metadata.TargetPath))
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.BuildFailed,
-                    $"--no-build verildi ancak derlenmiş test derlemesi bulunamadı: '{metadata.TargetPath}'.");
+                    CliMessages.NoBuildMissingTargetAssembly(language, metadata.TargetPath));
             }
             return;
         }
@@ -371,14 +376,15 @@ public sealed class ProjectInspector
                 FileName: "dotnet",
                 Arguments: args,
                 WorkingDirectory: projectDir,
-                Timeout: TimeSpan.FromSeconds(Math.Max(options.TimeoutSeconds, 180))),
+                Timeout: TimeSpan.FromSeconds(Math.Max(options.TimeoutSeconds, 180)),
+                Language: language),
             cancellationToken);
 
         if (result.ExitCode != 0)
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.BuildFailed,
-                $"Test projesi derlenemedi (çıkış kodu {result.ExitCode}): '{metadata.ProjectPath}'.",
+                CliMessages.BuildFailed(language, result.ExitCode, metadata.ProjectPath),
                 CombineOutput(result.StandardOutput, result.StandardError));
         }
 
@@ -386,14 +392,14 @@ public sealed class ProjectInspector
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.BuildFailed,
-                $"Derleme tamamlandı ancak TargetPath bulunamadı: '{metadata.TargetPath}'.");
+                CliMessages.BuildMissingTargetPath(language, metadata.TargetPath));
         }
     }
 
-    internal static Dictionary<string, string> ParseMsBuildPropertiesJson(string stdout) =>
-        ParseMsBuildEvaluationJson(stdout).Properties;
+    internal static Dictionary<string, string> ParseMsBuildPropertiesJson(string stdout, CliLanguage language = CliLanguage.En) =>
+        ParseMsBuildEvaluationJson(stdout, language).Properties;
 
-    internal static MsBuildEvaluationResult ParseMsBuildEvaluationJson(string stdout)
+    internal static MsBuildEvaluationResult ParseMsBuildEvaluationJson(string stdout, CliLanguage language = CliLanguage.En)
     {
         int start = stdout.IndexOf('{');
         int end = stdout.LastIndexOf('}');
@@ -401,7 +407,7 @@ public sealed class ProjectInspector
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                "MSBuild özellik çıktısı JSON biçiminde ayrıştırılamadı.",
+                CliMessages.MsBuildJsonParseFailed(language),
                 stdout);
         }
 
@@ -414,7 +420,7 @@ public sealed class ProjectInspector
             {
                 throw new CultureGuardException(
                     CultureGuardErrorCode.RunnerError,
-                    "MSBuild JSON çıktısında 'Properties' nesnesi bulunamadı.",
+                    CliMessages.MsBuildJsonMissingProperties(language),
                     json);
             }
 
@@ -452,7 +458,7 @@ public sealed class ProjectInspector
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                "MSBuild JSON çıktısı geçersiz.",
+                CliMessages.MsBuildJsonInvalid(language),
                 ex.Message,
                 ex);
         }

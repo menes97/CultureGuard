@@ -23,8 +23,86 @@ jobs:
       - run: dotnet test tests/CultureGuard.Tests/CultureGuard.Tests.csproj --no-build
       - run: dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
       - name: Install the package built here
-        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.2.0-preview.1
-      - name: Check xUnit v3
-        run: ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe
+        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.3.0-preview.1
+      - name: Check xUnit v3 and CLI language modes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          $tool = if ($IsWindows) { './artifacts/tools/cultureguard.exe' } else { './artifacts/tools/cultureguard' }
+          $enOutput = (& $tool samples/CultureGuard.CultureProbe) | Out-String
+          if ($LASTEXITCODE -ne 0 -or $enOutput -notmatch 'Multi-Culture Test Report') {
+            throw "Expected English default output and exit code 0."
+          }
+          $trOutput = (& $tool samples/CultureGuard.CultureProbe --no-build --lang tr) | Out-String
+          if ($LASTEXITCODE -ne 0 -or $trOutput -notmatch 'Çoklu Kültür Test Raporu') {
+            throw "Expected Turkish output with --lang tr and exit code 0."
+          }
       - name: Check xUnit v2, NUnit and MSTest on .NET 8 and 10
         run: python eng/check-adapters.py ./artifacts/tools/cultureguard${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Smoke test composite GitHub Action (passing)
+        id: action-pass
+        uses: ./
+        with:
+          project: samples/CultureGuard.CultureProbe
+          cultures: en-US,tr-TR,de-DE,ar-SA
+      - name: Verify passing composite GitHub Action report
+        shell: pwsh
+        env:
+          REPORT_PATH: ${{ steps.action-pass.outputs.report }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:REPORT_PATH) -or -not (Test-Path -LiteralPath $env:REPORT_PATH)) {
+            throw "Expected action report file at '$env:REPORT_PATH'."
+          }
+          $report = Get-Content -LiteralPath $env:REPORT_PATH -Raw | ConvertFrom-Json
+          if ($report.summary.passedEverywhere -ne 2 -or $report.summary.cultureDependent -ne 0) {
+            throw "Unexpected passing report summary: $($report.summary | ConvertTo-Json -Compress)"
+          }
+      - name: Smoke test composite GitHub Action (findings and framework input)
+        id: action-findings
+        continue-on-error: true
+        uses: ./
+        with:
+          project: samples/CultureGuard.SampleTests.XunitV2/CultureGuard.SampleTests.XunitV2.csproj
+          cultures: en-US,tr-TR
+          framework: net8.0
+      - name: Verify findings composite GitHub Action outcome and report
+        shell: pwsh
+        env:
+          STEP_OUTCOME: ${{ steps.action-findings.outcome }}
+          REPORT_PATH: ${{ steps.action-findings.outputs.report }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:STEP_OUTCOME -ne 'failure') {
+            throw "Expected action step outcome 'failure' for culture-dependent findings, got '$env:STEP_OUTCOME'."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:REPORT_PATH) -or -not (Test-Path -LiteralPath $env:REPORT_PATH)) {
+            throw "Expected findings report file at '$env:REPORT_PATH'."
+          }
+          $report = Get-Content -LiteralPath $env:REPORT_PATH -Raw | ConvertFrom-Json
+          if ($report.targetFramework -ne 'net8.0' -or $report.summary.cultureDependent -lt 1) {
+            throw "Unexpected findings report: tfm=$($report.targetFramework), cultureDependent=$($report.summary.cultureDependent)"
+          }
+      - name: Smoke test composite GitHub Action (invalid culture error exit)
+        id: action-error
+        continue-on-error: true
+        uses: ./
+        with:
+          project: samples/CultureGuard.CultureProbe
+          cultures: en-US,xx-INVALID
+      - name: Verify error composite GitHub Action outcome
+        shell: pwsh
+        env:
+          STEP_OUTCOME: ${{ steps.action-error.outcome }}
+          REPORT_PATH: ${{ steps.action-error.outputs.report }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:STEP_OUTCOME -ne 'failure') {
+            throw "Expected action step outcome 'failure' for invalid culture, got '$env:STEP_OUTCOME'."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:REPORT_PATH)) {
+            throw "Expected empty report path on configuration error, got '$env:REPORT_PATH'."
+          }

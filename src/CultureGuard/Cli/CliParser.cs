@@ -4,7 +4,7 @@ namespace CultureGuard.Cli;
 
 public static class CliParser
 {
-    public const string ToolVersion = "0.2.0-preview.1";
+    public const string ToolVersion = "0.3.0-preview.1";
 
     public static CliOptions Parse(string[] args)
     {
@@ -21,8 +21,11 @@ public static class CliParser
                 Verbose: false,
                 TimeoutSeconds: 120,
                 ShowHelp: true,
-                ShowVersion: false);
+                ShowVersion: false,
+                Language: CliLanguage.En);
         }
+
+        CliLanguage errorLanguage = DetectLanguageHint(args);
 
         string? projectPath = null;
         List<string>? cultures = null;
@@ -35,10 +38,31 @@ public static class CliParser
         int timeoutSeconds = 120;
         bool showHelp = false;
         bool showVersion = false;
+        CliLanguage language = CliLanguage.En;
 
         for (int i = 0; i < args.Length; i++)
         {
             string arg = args[i];
+
+            if (arg.StartsWith("--lang=", StringComparison.Ordinal))
+            {
+                string rawLang = arg["--lang=".Length..];
+                if (string.IsNullOrWhiteSpace(rawLang))
+                {
+                    throw new CultureGuardException(
+                        CultureGuardErrorCode.InvalidArguments,
+                        CliMessages.OptionCannotBeEmpty(errorLanguage, "--lang"));
+                }
+
+                if (!TryParseLanguage(rawLang, out language))
+                {
+                    throw new CultureGuardException(
+                        CultureGuardErrorCode.InvalidArguments,
+                        CliMessages.InvalidLanguageValue(errorLanguage, rawLang));
+                }
+
+                continue;
+            }
 
             switch (arg)
             {
@@ -54,12 +78,12 @@ public static class CliParser
 
                 case "-p":
                 case "--project":
-                    projectPath = ReadRequiredValue(args, ref i, arg);
+                    projectPath = ReadRequiredValue(args, ref i, arg, errorLanguage);
                     break;
 
                 case "--cultures":
                 {
-                    string raw = ReadRequiredValue(args, ref i, arg);
+                    string raw = ReadRequiredValue(args, ref i, arg, errorLanguage);
                     cultures ??= [];
                     foreach (string part in raw.Split(',', StringSplitOptions.TrimEntries))
                     {
@@ -67,7 +91,7 @@ public static class CliParser
                         {
                             throw new CultureGuardException(
                                 CultureGuardErrorCode.InvalidArguments,
-                                $"--cultures boş kültür öğesi içeremez: '{raw}'.");
+                                CliMessages.CulturesCannotContainEmptyItem(errorLanguage, raw));
                         }
 
                         cultures.Add(part);
@@ -77,17 +101,29 @@ public static class CliParser
 
                 case "-c":
                 case "--configuration":
-                    configuration = ReadRequiredValue(args, ref i, arg);
+                    configuration = ReadRequiredValue(args, ref i, arg, errorLanguage);
                     break;
 
                 case "-f":
                 case "--framework":
-                    targetFramework = ReadRequiredValue(args, ref i, arg);
+                    targetFramework = ReadRequiredValue(args, ref i, arg, errorLanguage);
                     break;
 
                 case "--json":
-                    jsonOutputPath = ReadRequiredValue(args, ref i, arg);
+                    jsonOutputPath = ReadRequiredValue(args, ref i, arg, errorLanguage);
                     break;
+
+                case "--lang":
+                {
+                    string rawLang = ReadRequiredValue(args, ref i, arg, errorLanguage);
+                    if (!TryParseLanguage(rawLang, out language))
+                    {
+                        throw new CultureGuardException(
+                            CultureGuardErrorCode.InvalidArguments,
+                            CliMessages.InvalidLanguageValue(errorLanguage, rawLang));
+                    }
+                    break;
+                }
 
                 case "--no-build":
                     noBuild = true;
@@ -104,12 +140,12 @@ public static class CliParser
 
                 case "--timeout":
                 {
-                    string rawTimeout = ReadRequiredValue(args, ref i, arg);
+                    string rawTimeout = ReadRequiredValue(args, ref i, arg, errorLanguage);
                     if (!int.TryParse(rawTimeout, out timeoutSeconds) || timeoutSeconds <= 0)
                     {
                         throw new CultureGuardException(
                             CultureGuardErrorCode.InvalidArguments,
-                            $"--timeout pozitif tam sayı (saniye) olmalıdır: '{rawTimeout}'.");
+                            CliMessages.TimeoutMustBePositiveInteger(errorLanguage, rawTimeout));
                     }
                     break;
                 }
@@ -119,14 +155,14 @@ public static class CliParser
                     {
                         throw new CultureGuardException(
                             CultureGuardErrorCode.InvalidArguments,
-                            $"Bilinmeyen seçenek: '{arg}'. Kullanım için --help çalıştırın.");
+                            CliMessages.UnknownOption(errorLanguage, arg));
                     }
 
                     if (projectPath is not null)
                     {
                         throw new CultureGuardException(
                             CultureGuardErrorCode.InvalidArguments,
-                            $"Birden fazla proje yolu verildi ('{projectPath}' ve '{arg}'). İlk sürüm tek proje destekler.");
+                            CliMessages.MultipleProjectPaths(errorLanguage, projectPath, arg));
                     }
 
                     projectPath = arg;
@@ -147,14 +183,15 @@ public static class CliParser
                 Verbose: verbose,
                 TimeoutSeconds: timeoutSeconds,
                 ShowHelp: showHelp,
-                ShowVersion: showVersion);
+                ShowVersion: showVersion,
+                Language: language);
         }
 
         if (string.IsNullOrWhiteSpace(projectPath))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.InvalidArguments,
-                "Test projesi yolu (.csproj) belirtilmedi. Kullanım: cultureguard <proje.csproj> [seçenekler]");
+                CliMessages.ProjectPathRequired(language));
         }
 
         IReadOnlyList<string> effectiveCultures = cultures is { Count: > 0 }
@@ -172,16 +209,62 @@ public static class CliParser
             Verbose: verbose,
             TimeoutSeconds: timeoutSeconds,
             ShowHelp: false,
-            ShowVersion: false);
+            ShowVersion: false,
+            Language: language);
     }
 
-    private static string ReadRequiredValue(string[] args, ref int index, string optionName)
+    internal static bool TryParseLanguage(string? value, out CliLanguage language)
+    {
+        string trimmed = (value ?? string.Empty).Trim();
+        if (string.Equals(trimmed, "en", StringComparison.OrdinalIgnoreCase))
+        {
+            language = CliLanguage.En;
+            return true;
+        }
+
+        if (string.Equals(trimmed, "tr", StringComparison.OrdinalIgnoreCase))
+        {
+            language = CliLanguage.Tr;
+            return true;
+        }
+
+        language = CliLanguage.En;
+        return false;
+    }
+
+    private static CliLanguage DetectLanguageHint(string[] args)
+    {
+        CliLanguage detected = CliLanguage.En;
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            if (string.Equals(arg, "--lang", StringComparison.Ordinal))
+            {
+                if (i + 1 < args.Length && TryParseLanguage(args[i + 1], out CliLanguage parsed))
+                {
+                    detected = parsed;
+                }
+                i++;
+            }
+            else if (arg.StartsWith("--lang=", StringComparison.Ordinal))
+            {
+                if (TryParseLanguage(arg["--lang=".Length..], out CliLanguage parsed))
+                {
+                    detected = parsed;
+                }
+            }
+        }
+
+        return detected;
+    }
+
+    private static string ReadRequiredValue(string[] args, ref int index, string optionName, CliLanguage errorLanguage)
     {
         if (index + 1 >= args.Length)
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.InvalidArguments,
-                $"'{optionName}' seçeneği bir değer gerektirir.");
+                CliMessages.OptionRequiresValue(errorLanguage, optionName));
         }
 
         index++;
@@ -190,40 +273,12 @@ public static class CliParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.InvalidArguments,
-                $"'{optionName}' seçeneği için boş değer verilemez.");
+                CliMessages.OptionCannotBeEmpty(errorLanguage, optionName));
         }
 
         return value;
     }
 
-    public static string GetHelpText() =>
-        """
-        CultureGuard — xUnit v3 CLI ve klasik VSTest (xUnit v2, NUnit, MSTest; net8.0+) testlerini çoklu kültürde ayrı süreçlerde doğrulama aracı (.NET 10)
-
-        Kullanım:
-          cultureguard <TestProject.csproj> [seçenekler]
-          dotnet run --project CultureGuard/src/CultureGuard -- <TestProject.csproj> [seçenekler]
-
-        Desteklenen test projeleri:
-          - xUnit v3 yerel CLI çalıştırıcısı (<OutputType>Exe</OutputType>)
-          - SDK tabanlı net8.0+ Microsoft.NET.Test.Sdk kullanan klasik VSTest projeleri (xUnit v2, NUnit, MSTest; TRX + DOTNET_STARTUP_HOOKS)
-
-        Seçenekler:
-          -p, --project <yol>          Test projesi (.csproj)
-          --cultures <liste>           Virgülle ayrılmış kültür listesi (varsayılan: en-US,tr-TR,de-DE,ar-SA)
-          -c, --configuration <ad>     Derleme yapılandırması (varsayılan: Debug)
-          -f, --framework <tfm>        Hedef framework (tek hedef framework kapsamı)
-          --json <yol|->               JSON raporu dosyaya (veya '-' ile stdout'a) yaz
-          --no-build                   Çalıştırmadan önce 'dotnet build' adımını atla
-          --no-rerun                   Kültüre bağlı adaylar için 2. tutarlılık çalıştırmasını kapat
-          --timeout <saniye>           Her kültür süreci için zaman aşımı (varsayılan: 120)
-          -v, --verbose                Her yerde geçen testleri ve komut ayrıntılarını da göster
-          --version                    Sürümü yazdır
-          -h, --help                   Bu yardımı göster
-
-        Çıkış kodları:
-          0  Tüm testler geçti (veya yalnızca hata içermeyen eşleşme belirsizliği var)
-          1  Test bulgusu var (kültüre bağlı kırılma, her yerde kırılma veya tutarsız test)
-          2  Yapılandırma/çalıştırıcı hatası (geçersiz kültür, boş test kümesi, derleme/rapor/testhost kancası hatası)
-        """;
+    public static string GetHelpText(CliLanguage language = CliLanguage.En) =>
+        CliMessages.HelpText(language);
 }

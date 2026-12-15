@@ -2,12 +2,21 @@
 
 Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. Örneğin `"file".ToUpper()` Türkçe ortamda `FİLE` üretir. Test `FILE` bekliyorsa diğer üç kültürde geçip yalnızca Türkçede kırılabilir.
 
-## Hızlı deneme
+## Ön sürümü kurun
 
-.NET 10 SDK kurulu bir ortamda depo kökünden çalıştırın.
+[CultureGuard.0.3.0-preview.1.nupkg](https://github.com/menes97/CultureGuard/releases/download/v0.3.0-preview.1/CultureGuard.0.3.0-preview.1.nupkg) dosyasını yeni bir `feed` klasörüne indirin. .NET 10 SDK kuruluysa bir üst klasörden çalıştırın.
 
 ```sh
-dotnet run --project src/CultureGuard -- samples/CultureGuard.SampleTests --json cultureguard.json
+dotnet tool install CultureGuard --tool-path ./tools --source ./feed --version 0.3.0-preview.1
+./tools/cultureguard Testlerim/Testlerim.csproj --lang tr
+```
+
+## Hızlı deneme
+
+.NET 10 SDK kurulu bir ortamda depo kökünden çalıştırın. CLI çıktısı varsayılan olarak İngilizcedir; Türkçe çıktı, yardım ve hata mesajları için `--lang tr` ekleyin (`--lang` test kültürlerini ve JSON sözleşmesini değiştirmez).
+
+```sh
+dotnet run --project src/CultureGuard -- samples/CultureGuard.SampleTests --lang tr --json cultureguard.json
 ```
 
 Bu örnek özellikle hatalı testler içerir. Çıkış kodu 1 beklenir. Başarılı örnek için `samples/CultureGuard.CultureProbe` kullanın.
@@ -15,7 +24,7 @@ Bu örnek özellikle hatalı testler içerir. Çıkış kodu 1 beklenir. Başar�
 ## Kendi projeniz
 
 ```sh
-dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA
+dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA --lang tr
 ```
 
 Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Araç testlerinizi tekrar çalıştırır. Yalnızca güvendiğiniz projelerde ve tekrarlanabilen testlerle kullanın. Raporu paylaşmadan önce yerel dosya yollarını ve hata mesajlarını kontrol edin.
@@ -25,5 +34,30 @@ Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Araç te
 - **2** Yapılandırma, derleme veya çalıştırıcı hatası.
 
 Bir testin tek bir kültürde kırılması, sorunun doğrudan ürün kodunda olduğunu kanıtlamaz. Beklenen değeri oluşturan test kodunu da kontrol edin.
+
+## Yerel NuGet paketi (`0.3.0-preview.1`)
+
+NuGet.org'a yayın yapmadan aracı yerel paketleyip kurabilirsiniz:
+
+```sh
+dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.3.0-preview.1
+./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe --lang tr
+```
+
+## GitHub Action
+
+Depo kökündeki [`action.yml`](action.yml) bileşik GitHub Action'ı, herkese açık bir NuGet paketine ihtiyaç duymadan `github.action_path` içinden aracı derleyip Windows ve Linux üzerinde `pwsh` ile çalıştırır:
+
+```yaml
+- id: cultureguard
+  uses: menes97/CultureGuard@v0.3.0-preview.1
+  with:
+    project: tests/MyApp.Tests/MyApp.Tests.csproj
+    cultures: en-US,tr-TR,de-DE,ar-SA
+    framework: net8.0
+```
+
+`outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
 
 [İngilizce kılavuz ve örnekler](README.md) · [MIT lisansı](LICENSE)

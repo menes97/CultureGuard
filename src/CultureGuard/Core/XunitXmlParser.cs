@@ -1,19 +1,20 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using CultureGuard.Cli;
 using CultureGuard.Models;
 
 namespace CultureGuard.Core;
 
 public static class XunitXmlParser
 {
-    public static ParsedAssemblyReport ParseFile(string xmlPath, string culture)
+    public static ParsedAssemblyReport ParseFile(string xmlPath, string culture, CliLanguage language = CliLanguage.En)
     {
         if (!File.Exists(xmlPath))
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için xUnit XML raporu oluşturulmadı: '{xmlPath}'.");
+                CliMessages.ReportFileNotCreated(language, "xUnit XML", culture, xmlPath));
         }
 
         string xmlContent;
@@ -25,7 +26,7 @@ public static class XunitXmlParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için xUnit XML raporu okunamadı: '{xmlPath}'.",
+                CliMessages.ReportFileReadError(language, "xUnit XML", culture, xmlPath),
                 ex.Message,
                 ex);
         }
@@ -34,13 +35,13 @@ public static class XunitXmlParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için xUnit XML raporu boş: '{xmlPath}'.");
+                CliMessages.ReportFileEmpty(language, "xUnit XML", culture, xmlPath));
         }
 
-        return ParseContent(xmlContent, culture);
+        return ParseContent(xmlContent, culture, language);
     }
 
-    public static ParsedAssemblyReport ParseContent(string xmlContent, string culture)
+    public static ParsedAssemblyReport ParseContent(string xmlContent, string culture, CliLanguage language = CliLanguage.En)
     {
         XDocument doc;
         try
@@ -51,7 +52,7 @@ public static class XunitXmlParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için xUnit XML raporu geçersiz XML içeriyor.",
+                CliMessages.ReportInvalidXml(language, "xUnit XML", culture),
                 ex.Message,
                 ex);
         }
@@ -61,7 +62,7 @@ public static class XunitXmlParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için xUnit XML raporunda <assemblies> kök öğesi bulunamadı.");
+                CliMessages.ReportMissingElement(language, "xUnit XML", culture, "assemblies"));
         }
 
         XElement? assembly = root.Elements("assembly").FirstOrDefault();
@@ -69,7 +70,7 @@ public static class XunitXmlParser
         {
             throw new CultureGuardException(
                 CultureGuardErrorCode.MissingReport,
-                $"'{culture}' kültürü için xUnit XML raporunda <assembly> öğesi bulunamadı.");
+                CliMessages.ReportMissingElement(language, "xUnit XML", culture, "assembly"));
         }
 
         string assemblyName = assembly.Attribute("name")?.Value ?? string.Empty;

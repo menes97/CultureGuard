@@ -40,7 +40,7 @@ public static class Program
 
         if (options.ShowHelp)
         {
-            stdout.WriteLine(CliParser.GetHelpText());
+            stdout.WriteLine(CliParser.GetHelpText(options.Language));
             return 0;
         }
 
@@ -56,11 +56,11 @@ public static class Program
             }
             else
             {
-                TerminalReportWriter.Write(report, stdout, options.Verbose);
+                TerminalReportWriter.Write(report, stdout, options.Verbose, options.Language);
                 if (!string.IsNullOrWhiteSpace(options.JsonOutputPath))
                 {
                     JsonReportWriter.WriteToFile(report, options.JsonOutputPath);
-                    stdout.WriteLine($"JSON raporu yazıldı: {Path.GetFullPath(options.JsonOutputPath)}");
+                    stdout.WriteLine(CliMessages.JsonReportWritten(options.Language, Path.GetFullPath(options.JsonOutputPath)));
                 }
             }
 
@@ -78,7 +78,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            stderr.WriteLine($"[CultureGuard:UnexpectedError] Beklenmeyen hata: {ex.Message}");
+            stderr.WriteLine($"[CultureGuard:UnexpectedError] {CliMessages.UnexpectedError(options.Language, ex.Message)}");
             return 2;
         }
     }
