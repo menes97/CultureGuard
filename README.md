@@ -24,23 +24,24 @@ For a machine identifier, invariant casing or an ordinal comparison may be appro
 The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c8f0d8725659f1da5a1260f) uses invariant matching for built-in English rules and preserves culture-sensitive matching for custom rules.
 
 - [SmartFormat #552](https://github.com/axuno/SmartFormat/pull/552) fixed parsing of negative alignment and substring arguments under `ar-SA`. The format string uses an ASCII minus even when the local negative sign includes a directional mark.
+- [SmartFormat #554](https://github.com/axuno/SmartFormat/pull/554) fixed argument and list index parsing under `ar-SA` so `-0` selects the first item and `-1` is rejected as invalid.
 - [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) made a daylight saving time test parse its fixed timestamp with the invariant culture.
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) made tests independent of localized diagnostic text and negative signs.
 
 ## Install the preview
 
-**Thai calendar check.** The 0.4 source build adds `th-TH` to the default cultures. With the standard Thai Buddhist calendar, `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` produces `2559-01-01`. A test that expects a Gregorian date can reveal a missing format provider.
+**Thai calendar check.** `0.4.0-preview.1` adds `th-TH` to the default cultures. With the standard Thai Buddhist calendar, `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` produces `2559-01-01`. A test that expects a Gregorian date can reveal a missing format provider.
 
-The published 0.3 preview and its tagged GitHub Action still default to four cultures. Pass `--cultures en-US,tr-TR,de-DE,ar-SA,th-TH` to try all five with 0.3. An explicit list replaces the defaults.
+Both the published `0.4.0-preview.1` package and the `v0.4.0-preview.1` GitHub Action default to five cultures: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Pass `--cultures` to run a custom list. An explicit list replaces the defaults.
 
-With the .NET 10 SDK installed, get [CultureGuard 0.3.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) and run it against a test project you trust.
+With the .NET 10 SDK installed, get [CultureGuard 0.4.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.4.0-preview.1) and run it against a test project you trust.
 
 ```sh
-dotnet tool install --global CultureGuard --version 0.3.0-preview.1
+dotnet tool install --global CultureGuard --version 0.4.0-preview.1
 cultureguard path/to/MyApp.Tests.csproj
 ```
 
-For a one-off run, use `dnx CultureGuard@0.3.0-preview.1 path/to/MyApp.Tests.csproj --cultures en-US,tr-TR,de-DE,ar-SA,th-TH`.
+For a one-off run, use `dnx CultureGuard@0.4.0-preview.1 path/to/MyApp.Tests.csproj`.
 
 For a project-specific install, replace `--global` with `--tool-path ./tools` and run `./tools/cultureguard`.
 
@@ -60,10 +61,10 @@ The first command that runs tests should exit **0**. The second intentionally ex
 ## Run your own project
 
 ```sh
-dotnet run --project src/CultureGuard -- ../MyApp.Tests/MyApp.Tests.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA,th-TH --json cultureguard.json
+dotnet run --project src/CultureGuard -- ../MyApp.Tests/MyApp.Tests.csproj -f net8.0 --json cultureguard.json
 ```
 
-You need the SDK required by the project and the matching runtime. Use one SDK-style test project at a time. Pass `-f` for multi-target projects. The default cultures are the five shown above for the 0.4 source build.
+You need the SDK required by the project and the matching runtime. Use one SDK-style test project at a time. Pass `-f` for multi-target projects. By default it runs `en-US,tr-TR,de-DE,ar-SA,th-TH`. Pass `--cultures` to replace the defaults with a custom list.
 
 | Runner | How it works |
 |---|---|
@@ -98,10 +99,9 @@ steps:
         8.0.x
         10.0.x
   - id: cultureguard
-    uses: menes97/CultureGuard@v0.3.0-preview.1
+    uses: menes97/CultureGuard@v0.4.0-preview.1
     with:
       project: tests/MyApp.Tests/MyApp.Tests.csproj
-      cultures: en-US,tr-TR,de-DE,ar-SA,th-TH
       framework: net8.0
   - if: always() && steps.cultureguard.outputs.report != ''
     uses: actions/upload-artifact@v4
@@ -110,7 +110,7 @@ steps:
       path: ${{ steps.cultureguard.outputs.report }}
 ```
 
-- **Inputs:** `project` (required), `cultures` (optional, set explicitly above to include Thai on the 0.3 tag), `framework` (optional target framework moniker).
+- **Inputs:** `project` (required), `cultures` (optional, defaults to `en-US,tr-TR,de-DE,ar-SA,th-TH`, an explicit list replaces the defaults), `framework` (optional target framework moniker).
 - **Outputs:** `report` — path to the generated JSON report file (populated even when findings cause exit code `1`; empty if an error occurs before report generation).
 - **Exit codes:** Propagates CultureGuard's exit code directly (`0` clean, `1` findings, `2` configuration/build/runner error).
 
@@ -156,4 +156,4 @@ dotnet tool install CultureGuard --local --source artifacts/feed --version 0.4.0
 dotnet tool run cultureguard -- samples/CultureGuard.CultureProbe
 ```
 
-The commands above install the locally built package. For a CI example including composite action smoke checks see [the workflow](.github/workflows/ci.yml). If you find a false positive, please include your runner, target framework, cultures and a minimal, sanitized example in an [issue](https://github.com/menes97/CultureGuard/issues).
+The commands above install the locally built package. For a CI example including composite action smoke checks see [the workflow](https://github.com/menes97/CultureGuard/blob/main/.github/workflows/ci.yml). If you find a false positive, please include your runner, target framework, cultures and a minimal, sanitized example in an [issue](https://github.com/menes97/CultureGuard/issues).

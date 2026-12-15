@@ -9,23 +9,24 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 [Birleşen düzeltmeyle](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c8f0d8725659f1da5a1260f) yerleşik İngilizce kurallar artık kültürden bağımsız eşleşiyor. Kullanıcının tanımladığı kurallar geçerli kültürü kullanmaya devam ediyor.
 
 - [SmartFormat #552](https://github.com/axuno/SmartFormat/pull/552) ile negatif hizalama ve alt dize parametreleri `ar-SA` altında doğru okunuyor. Yerel eksi işareti bir yön belirteci içerse bile biçim dizgesinde ASCII eksi işareti kullanılabiliyor.
+- [SmartFormat #554](https://github.com/axuno/SmartFormat/pull/554) ile `ar-SA` altında argüman ve liste indekslerinde `-0` ilk öğeyi seçiyor ve `-1` geçersiz kabul ediliyor.
 - [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) bir yaz saati testindeki sabit tarih ve saati kültürden bağımsız olarak ayrıştırıyor.
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) testlerin yerel hata metinlerine ve eksi işaretine bağımlılığını giderdi.
 
 ## Ön sürümü kurun
 
-**Tayland takvimi kontrolü.** Kaynaktan derlenen 0.4 sürümü varsayılan kültürlere `th-TH` ekler. Tayland'ın standart Budist takviminde `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` sonucu `2559-01-01` olur. Miladi tarih bekleyen bir test böylece eksik bir biçim sağlayıcısını ortaya çıkarabilir.
+**Tayland takvimi kontrolü.** `0.4.0-preview.1` sürümü varsayılan kültürlere `th-TH` ekler. Tayland'ın standart Budist takviminde `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` sonucu `2559-01-01` olur. Miladi tarih bekleyen bir test böylece eksik bir biçim sağlayıcısını ortaya çıkarabilir.
 
-NuGet’teki 0.3 ön sürümü ve aynı etiketli GitHub Action varsayılan olarak dört kültür kullanır. Bu sürümde beşini de denemek için `--cultures en-US,tr-TR,de-DE,ar-SA,th-TH` verin. Belirttiğiniz liste varsayılanların yerini alır.
+NuGet’teki `0.4.0-preview.1` ön sürümü ve `v0.4.0-preview.1` etiketli GitHub Action varsayılan olarak beş kültür kullanır: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Özel bir liste için `--cultures` verebilirsiniz. Belirttiğiniz liste varsayılanların yerini alır.
 
-.NET 10 SDK ile [CultureGuard 0.3.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
+.NET 10 SDK ile [CultureGuard 0.4.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.4.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
 
 ```sh
-dotnet tool install --global CultureGuard --version 0.3.0-preview.1
+dotnet tool install --global CultureGuard --version 0.4.0-preview.1
 cultureguard Testlerim/Testlerim.csproj --lang tr
 ```
 
-Tek seferlik deneme için `dnx CultureGuard@0.3.0-preview.1 Testlerim/Testlerim.csproj --cultures en-US,tr-TR,de-DE,ar-SA,th-TH --lang tr` komutunu kullanın.
+Tek seferlik deneme için `dnx CultureGuard@0.4.0-preview.1 Testlerim/Testlerim.csproj --lang tr` komutunu kullanın.
 
 Aracı yalnızca bu klasöre kurmak için `--global` yerine `--tool-path ./tools` kullanın ve `./tools/cultureguard` komutunu çalıştırın.
 
@@ -42,10 +43,10 @@ Bu örnek özellikle hatalı testler içerir. Çıkış kodu 1 beklenir. Başar�
 ## Kendi projeniz
 
 ```sh
-dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA,th-TH --lang tr
+dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --lang tr
 ```
 
-Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Araç testlerinizi tekrar çalıştırır. Yalnızca güvendiğiniz projelerde ve tekrarlanabilen testlerle kullanın. Raporu paylaşmadan önce yerel dosya yollarını ve hata mesajlarını kontrol edin.
+Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Varsayılan olarak `en-US,tr-TR,de-DE,ar-SA,th-TH` kültürleri çalışır. `--cultures` ile verdiğiniz özel liste varsayılanların yerini alır. Araç testlerinizi tekrar çalıştırır. Yalnızca güvendiğiniz projelerde ve tekrarlanabilen testlerle kullanın. Raporu paylaşmadan önce yerel dosya yollarını ve hata mesajlarını kontrol edin.
 
 - **0** Bulgusuz koşu. Eşleştirilemeyen başarılı kayıtlar ayrıca gösterilebilir.
 - **1** Kültüre bağlı, sürekli veya ikinci koşuda değişen başarısızlık.
@@ -55,7 +56,7 @@ Bir testin tek bir kültürde kırılması, sorunun doğrudan ürün kodunda old
 
 ## Yerel NuGet paketi (`0.4.0-preview.1`)
 
-NuGet.org'a yayın yapmadan aracı yerel paketleyip kurabilirsiniz:
+Aracı kaynaktan yerel olarak paketleyip kurabilirsiniz:
 
 ```sh
 dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
@@ -71,13 +72,12 @@ Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/mai
 
 ```yaml
 - id: cultureguard
-  uses: menes97/CultureGuard@v0.3.0-preview.1
+  uses: menes97/CultureGuard@v0.4.0-preview.1
   with:
     project: tests/MyApp.Tests/MyApp.Tests.csproj
-    cultures: en-US,tr-TR,de-DE,ar-SA,th-TH
     framework: net8.0
 ```
 
-`outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
+Varsayılan olarak beş kültür (`en-US,tr-TR,de-DE,ar-SA,th-TH`) çalışır. `cultures` girdisi isteğe bağlıdır ve verildiğinde varsayılanların yerini alır. `outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
 
 [İngilizce kılavuz ve örnekler](https://github.com/menes97/CultureGuard/blob/main/README.md) · [MIT lisansı](https://github.com/menes97/CultureGuard/blob/main/LICENSE)
