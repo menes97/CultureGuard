@@ -8,13 +8,13 @@ namespace CultureGuard.Tests;
 public sealed class CultureValidatorTests
 {
     [Fact]
-    public void ValidateAndNormalize_DefaultFourCultures_SucceedsAndNormalizesCasing()
+    public void ValidateAndNormalize_DefaultCultures_SucceedsAndNormalizesCasing()
     {
         IReadOnlyList<string> result = CultureValidator.ValidateAndNormalize(
-            ["en-us", "TR-TR", "de-DE", "ar-sa", "en-US"],
+            ["en-us", "TR-TR", "de-DE", "ar-sa", "TH-th", "en-US"],
             _ => null);
 
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, result);
+        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, result);
     }
 
     [Fact]

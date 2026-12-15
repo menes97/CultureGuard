@@ -47,6 +47,9 @@ public sealed class XunitV2SampleTests(ITestOutputHelper output)
                 Assert.Equal("FILE", "file".ToUpper());
                 Assert.Equal("12,50", 12.5m.ToString("0.00"));
                 break;
+            case "th-TH":
+                Assert.Equal("2559", new DateTime(2016, 1, 1).ToString("yyyy"));
+                break;
             case "ar-SA":
                 Assert.Equal("FILE", "file".ToUpper());
                 break;

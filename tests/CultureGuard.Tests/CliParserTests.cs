@@ -22,7 +22,7 @@ public sealed class CliParserTests
 
         Assert.False(options.ShowHelp);
         Assert.Equal("MyTests.csproj", options.ProjectPath);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, options.Cultures);
+        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, options.Cultures);
         Assert.Equal("Debug", options.Configuration);
         Assert.Equal(CliLanguage.En, options.Language);
         Assert.False(options.NoBuild);
@@ -68,11 +68,11 @@ public sealed class CliParserTests
     {
         CliOptions spaceForm = CliParser.Parse(["Sample.csproj", "--lang", rawLang]);
         Assert.Equal(expected, spaceForm.Language);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, spaceForm.Cultures);
+        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, spaceForm.Cultures);
 
         CliOptions equalsForm = CliParser.Parse(["Sample.csproj", $"--lang={rawLang}"]);
         Assert.Equal(expected, equalsForm.Language);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, equalsForm.Cultures);
+        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, equalsForm.Cultures);
     }
 
     [Theory]

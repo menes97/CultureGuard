@@ -28,7 +28,7 @@ public sealed class EndToEndAcceptanceTests
     }
 
     [Fact]
-    public async Task CultureProbe_ProvesCurrentCultureAndCurrentUICultureAcrossAllFourCultures()
+    public async Task CultureProbe_ProvesCurrentCultureAndCurrentUICultureAcrossDefaultCultures()
     {
         string root = FindCultureGuardRoot();
         string probeProject = Path.Combine(root, "samples", "CultureGuard.CultureProbe", "CultureGuard.CultureProbe.csproj");
@@ -38,7 +38,7 @@ public sealed class EndToEndAcceptanceTests
 
         CultureGuardReport report = await orchestrator.ExecuteAsync(options, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, report.Cultures);
+        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, report.Cultures);
         Assert.Equal(2, report.Summary.TotalTests);
         Assert.Equal(2, report.Summary.ComparisonEntries);
         Assert.Equal(0, report.Summary.CultureDependent);
@@ -51,7 +51,7 @@ public sealed class EndToEndAcceptanceTests
             report.Tests,
             t => t.MethodName == "Active_CurrentCulture_And_CurrentUICulture_Are_Applied_By_Xunit");
 
-        foreach (string culture in new[] { "en-US", "tr-TR", "de-DE", "ar-SA" })
+        foreach (string culture in new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" })
         {
             CultureTestOutcome outcome = probeTest.ResultsByCulture[culture];
             Assert.Equal(TestOutcome.Pass, outcome.Pass1Outcome);
@@ -116,11 +116,11 @@ public sealed class EndToEndAcceptanceTests
 
             List<JsonElement> tests = doc1.RootElement.GetProperty("tests").EnumerateArray().ToList();
 
-            // 1. Turkish-I failure: fails ONLY in tr-TR, passes in en-US, de-DE, ar-SA
+            // 1. Turkish-I failure: fails ONLY in tr-TR, passes in en-US, de-DE, ar-SA, th-TH
             JsonElement turkishBug = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "ToUpper_File_Expects_FILE_FailsInTurkish");
             Assert.Equal("CultureDependent", turkishBug.GetProperty("category").GetString());
             Assert.Equal(new[] { "tr-TR" }, ReadStringArray(turkishBug.GetProperty("failingCultures")));
-            Assert.Equal(new[] { "en-US", "de-DE", "ar-SA" }, ReadStringArray(turkishBug.GetProperty("passingCultures")));
+            Assert.Equal(new[] { "en-US", "de-DE", "ar-SA", "th-TH" }, ReadStringArray(turkishBug.GetProperty("passingCultures")));
             JsonElement trDetails = turkishBug.GetProperty("resultsByCulture").GetProperty("tr-TR");
             Assert.Contains("FILE", trDetails.GetProperty("expected").GetString() ?? string.Empty);
             Assert.Contains("F\u0130LE", trDetails.GetProperty("actual").GetString() ?? string.Empty);
@@ -135,6 +135,11 @@ public sealed class EndToEndAcceptanceTests
             Assert.Contains("en-US", ReadStringArray(decimalFormat.GetProperty("passingCultures")));
             Assert.Contains("tr-TR", ReadStringArray(decimalFormat.GetProperty("failingCultures")));
             Assert.Contains("de-DE", ReadStringArray(decimalFormat.GetProperty("failingCultures")));
+
+            JsonElement calendar = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "Date_ToString_ExpectsGregorianYear");
+            Assert.Equal("CultureDependent", calendar.GetProperty("category").GetString());
+            Assert.Contains("th-TH", ReadStringArray(calendar.GetProperty("failingCultures")));
+            Assert.Contains("en-US", ReadStringArray(calendar.GetProperty("passingCultures")));
 
             // 4. Parameterized Theory rows matched separately
             List<JsonElement> theoryRows = tests
@@ -250,10 +255,10 @@ public sealed class EndToEndAcceptanceTests
 
             List<JsonElement> tests = doc1.RootElement.GetProperty("tests").EnumerateArray().ToList();
 
-            // 1. Real testhost culture proof across all 4 cultures (Current, UI, DefaultThread, and Worker thread).
+            // 1. Real testhost culture proof across all default cultures (Current, UI, DefaultThread, and Worker thread).
             JsonElement proofTest = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "CultureProof_Applies_Current_UI_And_DefaultThread_Cultures");
             Assert.Equal("PassedEverywhere", proofTest.GetProperty("category").GetString());
-            foreach (string culture in new[] { "en-US", "tr-TR", "de-DE", "ar-SA" })
+            foreach (string culture in new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" })
             {
                 JsonElement outcome = proofTest.GetProperty("resultsByCulture").GetProperty(culture);
                 Assert.Equal("Pass", outcome.GetProperty("pass1Outcome").GetString());
@@ -270,7 +275,7 @@ public sealed class EndToEndAcceptanceTests
             JsonElement turkishBug = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "ToUpper_File_Expects_FILE_FailsInTurkish");
             Assert.Equal("CultureDependent", turkishBug.GetProperty("category").GetString());
             Assert.Equal(new[] { "tr-TR" }, ReadStringArray(turkishBug.GetProperty("failingCultures")));
-            Assert.Equal(new[] { "en-US", "de-DE", "ar-SA" }, ReadStringArray(turkishBug.GetProperty("passingCultures")));
+            Assert.Equal(new[] { "en-US", "de-DE", "ar-SA", "th-TH" }, ReadStringArray(turkishBug.GetProperty("passingCultures")));
 
             // 3. Invariant control passes everywhere.
             JsonElement invariantControl = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "ToUpperInvariant_File_Expects_FILE_PassesEverywhere");
@@ -283,7 +288,7 @@ public sealed class EndToEndAcceptanceTests
             Assert.Contains("tr-TR", ReadStringArray(decimalFormat.GetProperty("failingCultures")));
             Assert.Contains("de-DE", ReadStringArray(decimalFormat.GetProperty("failingCultures")));
 
-            // 5. Parameterized decimal parse matched across all 4 cultures (2 rows).
+            // 5. Parameterized decimal parse matched across all default cultures (2 rows).
             List<JsonElement> parseRows = tests
                 .Where(t => t.GetProperty("methodName").GetString() == "Decimal_Parse_WithoutCulture_FailsInCommaCultures")
                 .ToList();
@@ -459,7 +464,7 @@ public sealed class EndToEndAcceptanceTests
 
             Assert.Equal(0, exitCode);
             Assert.Equal(string.Empty, stderr.ToString());
-            Assert.Equal(4, runner.TestInvocations); // Pass 1 only; no wasted Pass 2 rerun.
+            Assert.Equal(CliOptions.DefaultCultures.Count, runner.TestInvocations); // Pass 1 only; no wasted Pass 2 rerun.
 
             string consoleText = stdout.ToString();
             Assert.Contains("Total tests                     : 20", consoleText);
@@ -517,7 +522,7 @@ public sealed class EndToEndAcceptanceTests
 
             Assert.Equal(1, exitCode);
             Assert.Equal(string.Empty, stderr.ToString());
-            Assert.Equal(8, runner.TestInvocations); // Pass 1 (4) + Pass 2 (4) for the failing method.
+            Assert.Equal(2 * CliOptions.DefaultCultures.Count, runner.TestInvocations);
 
             using JsonDocument doc = JsonDocument.Parse(await File.ReadAllTextAsync(jsonPath, TestContext.Current.CancellationToken));
             JsonElement summary = doc.RootElement.GetProperty("summary");

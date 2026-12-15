@@ -47,6 +47,9 @@ public sealed class NUnitSampleTests
                 Assert.That("file".ToUpper(), Is.EqualTo("FILE"));
                 Assert.That(12.5m.ToString("0.00"), Is.EqualTo("12,50"));
                 break;
+            case "th-TH":
+                Assert.That(new DateTime(2016, 1, 1).ToString("yyyy"), Is.EqualTo("2559"));
+                break;
             case "ar-SA":
                 Assert.That("file".ToUpper(), Is.EqualTo("FILE"));
                 break;

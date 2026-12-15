@@ -49,7 +49,7 @@ public sealed class LocalizationAndPackagingTests
         int verExit = await Program.RunAsync(["--version"], versionOut, versionErr, runner, TestContext.Current.CancellationToken);
         Assert.Equal(0, verExit);
         Assert.Equal($"CultureGuard {CliParser.ToolVersion}", versionOut.ToString().Trim());
-        Assert.Equal("0.3.0-preview.1", CliParser.ToolVersion);
+        Assert.Equal("0.4.0-preview.1", CliParser.ToolVersion);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class LocalizationAndPackagingTests
 
             string[] enCultures = enDoc.RootElement.GetProperty("cultures").EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
             string[] trCultures = trDoc.RootElement.GetProperty("cultures").EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
-            Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA" }, enCultures);
+            Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, enCultures);
             Assert.Equal(enCultures, trCultures);
 
             Assert.Equal(
@@ -158,7 +158,7 @@ public sealed class LocalizationAndPackagingTests
         Assert.Equal("true", Prop("PackAsTool"));
         Assert.Equal("cultureguard", Prop("ToolCommandName"));
         Assert.Equal("CultureGuard", Prop("PackageId"));
-        Assert.Equal("0.3.0-preview.1", Prop("Version"));
+        Assert.Equal("0.4.0-preview.1", Prop("Version"));
         Assert.Equal(CliParser.ToolVersion, Prop("Version"));
         Assert.Equal("MIT", Prop("PackageLicenseExpression"));
         Assert.Equal("README.md", Prop("PackageReadmeFile"));
@@ -179,6 +179,7 @@ public sealed class LocalizationAndPackagingTests
         Assert.Contains("using: 'composite'", content);
         Assert.Contains("project:", content);
         Assert.Contains("cultures:", content);
+        Assert.Contains($"default: '{string.Join(",", CliOptions.DefaultCultures)}'", content);
         Assert.Contains("framework:", content);
         Assert.Contains("report:", content);
         Assert.Contains("shell: pwsh", content);

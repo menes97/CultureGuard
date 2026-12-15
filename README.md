@@ -1,6 +1,6 @@
 # CultureGuard
 
-[![CI](https://github.com/menes97/CultureGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/menes97/CultureGuard/actions/workflows/ci.yml) · [Türkçe](README.tr.md) · [MIT](LICENSE)
+[![CI](https://github.com/menes97/CultureGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/menes97/CultureGuard/actions/workflows/ci.yml) · [Türkçe](https://github.com/menes97/CultureGuard/blob/main/README.tr.md) · [MIT](https://github.com/menes97/CultureGuard/blob/main/LICENSE)
 
 **Which of your .NET tests fail when the machine speaks Turkish?**
 
@@ -10,10 +10,10 @@ CultureGuard runs an existing test project in a fresh process per culture, compa
 Assert.Equal("FILE", "file".ToUpper());
 ```
 
-| Expression | en-US | tr-TR | de-DE | ar-SA |
-|---|---|---|---|---|
-| `"file".ToUpper()` | FILE | **FİLE** | FILE | FILE |
-| `"file".ToUpperInvariant()` | FILE | FILE | FILE | FILE |
+| Expression | en-US | tr-TR | de-DE | ar-SA | th-TH |
+|---|---|---|---|---|---|
+| `"file".ToUpper()` | FILE | **FİLE** | FILE | FILE | FILE |
+| `"file".ToUpperInvariant()` | FILE | FILE | FILE | FILE | FILE |
 
 For a machine identifier, invariant casing or an ordinal comparison may be appropriate. For text meant for a reader, decide which culture the test should use.
 
@@ -29,12 +29,18 @@ The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c
 
 ## Install the preview
 
+**Thai calendar check.** The 0.4 source build adds `th-TH` to the default cultures. With the standard Thai Buddhist calendar, `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` produces `2559-01-01`. A test that expects a Gregorian date can reveal a missing format provider.
+
+The published 0.3 preview and its tagged GitHub Action still default to four cultures. Pass `--cultures en-US,tr-TR,de-DE,ar-SA,th-TH` to try all five with 0.3. An explicit list replaces the defaults.
+
 With the .NET 10 SDK installed, get [CultureGuard 0.3.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) and run it against a test project you trust.
 
 ```sh
 dotnet tool install --global CultureGuard --version 0.3.0-preview.1
 cultureguard path/to/MyApp.Tests.csproj
 ```
+
+For a one-off run, use `dnx CultureGuard@0.3.0-preview.1 path/to/MyApp.Tests.csproj --cultures en-US,tr-TR,de-DE,ar-SA,th-TH`.
 
 For a project-specific install, replace `--global` with `--tool-path ./tools` and run `./tools/cultureguard`.
 
@@ -54,17 +60,17 @@ The first command that runs tests should exit **0**. The second intentionally ex
 ## Run your own project
 
 ```sh
-dotnet run --project src/CultureGuard -- ../MyApp.Tests/MyApp.Tests.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA --json cultureguard.json
+dotnet run --project src/CultureGuard -- ../MyApp.Tests/MyApp.Tests.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA,th-TH --json cultureguard.json
 ```
 
-You need the SDK required by the project and the matching runtime. Use one SDK-style test project at a time. Pass `-f` for multi-target projects. The default cultures are the four shown above.
+You need the SDK required by the project and the matching runtime. Use one SDK-style test project at a time. Pass `-f` for multi-target projects. The default cultures are the five shown above for the 0.4 source build.
 
 | Runner | How it works |
 |---|---|
 | xUnit v3 executable | Uses the native runner's `-culture` and XML output |
 | xUnit v2, NUnit, MSTest | Uses classic VSTest, the project's adapter, a .NET startup hook in testhost and TRX results |
 
-The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [adapter checks](eng/check-adapters.py) read both culture names **inside the test method** on .NET 8 and 10. Microsoft.Testing.Platform projects are outside this preview. Test code can override culture after startup.
+The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [adapter checks](https://github.com/menes97/CultureGuard/blob/main/eng/check-adapters.py) read both culture names **inside the test method** on .NET 8 and 10. Microsoft.Testing.Platform projects are outside this preview. Test code can override culture after startup.
 
 | Option | Effect |
 |---|---|
@@ -77,9 +83,11 @@ The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [a
 
 Run only trusted projects. Builds and tests execute code with your permissions. Repeated runs can change files or external services. Reports can contain local paths, assertion messages and test data.
 
+**Older NUnit projects.** With NUnit 3.13.3 on Windows, we observed a `NamespaceTreeBuilder` stack overflow during test discovery under `th-TH`. The same suite completed with NUnit 3.14.0. If you see that error, update NUnit or pass `--cultures en-US,tr-TR,de-DE,ar-SA` to omit Thai for that project.
+
 ## GitHub Action
 
-This repository ships a composite GitHub Action at the root ([`action.yml`](action.yml)) that builds CultureGuard directly from the action checkout (`github.action_path`) using `pwsh` on both Linux and Windows runners, with no public NuGet package dependency.
+This repository ships a composite GitHub Action at the root ([`action.yml`](https://github.com/menes97/CultureGuard/blob/main/action.yml)) that builds CultureGuard directly from the action checkout (`github.action_path`) using `pwsh` on both Linux and Windows runners, with no public NuGet package dependency.
 
 ```yaml
 steps:
@@ -93,7 +101,7 @@ steps:
     uses: menes97/CultureGuard@v0.3.0-preview.1
     with:
       project: tests/MyApp.Tests/MyApp.Tests.csproj
-      cultures: en-US,tr-TR,de-DE,ar-SA
+      cultures: en-US,tr-TR,de-DE,ar-SA,th-TH
       framework: net8.0
   - if: always() && steps.cultureguard.outputs.report != ''
     uses: actions/upload-artifact@v4
@@ -102,7 +110,7 @@ steps:
       path: ${{ steps.cultureguard.outputs.report }}
 ```
 
-- **Inputs:** `project` (required), `cultures` (optional, default `en-US,tr-TR,de-DE,ar-SA`), `framework` (optional target framework moniker).
+- **Inputs:** `project` (required), `cultures` (optional, set explicitly above to include Thai on the 0.3 tag), `framework` (optional target framework moniker).
 - **Outputs:** `report` — path to the generated JSON report file (populated even when findings cause exit code `1`; empty if an error occurs before report generation).
 - **Exit codes:** Propagates CultureGuard's exit code directly (`0` clean, `1` findings, `2` configuration/build/runner error).
 
@@ -124,7 +132,7 @@ These are proposed fixes. The links show their current review status.
 
 ## Local NuGet package and testing
 
-`CultureGuard` `0.3.0-preview.1` is packaged as a local .NET tool with no external NuGet dependencies:
+`CultureGuard` `0.4.0-preview.1` is packaged as a local .NET tool with no external NuGet dependencies:
 
 ```sh
 dotnet build CultureGuard.sln
@@ -135,7 +143,7 @@ dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
 Install from the local feed into an isolated tool directory:
 
 ```sh
-dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.3.0-preview.1
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.4.0-preview.1
 ./artifacts/tools/cultureguard --version
 ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe
 ```
@@ -144,7 +152,7 @@ Or install into a repository-local tool manifest (`dotnet-tools.json`):
 
 ```sh
 dotnet new tool-manifest
-dotnet tool install CultureGuard --local --source artifacts/feed --version 0.3.0-preview.1
+dotnet tool install CultureGuard --local --source artifacts/feed --version 0.4.0-preview.1
 dotnet tool run cultureguard -- samples/CultureGuard.CultureProbe
 ```
 

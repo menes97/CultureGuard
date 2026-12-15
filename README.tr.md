@@ -1,6 +1,6 @@
 # CultureGuard
 
-Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. Örneğin `"file".ToUpper()` Türkçe ortamda `FİLE` üretir. Test `FILE` bekliyorsa diğer üç kültürde geçip yalnızca Türkçede kırılabilir.
+Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. Örneğin `"file".ToUpper()` Türkçe ortamda `FİLE` üretir. Test `FILE` bekliyorsa diğer kültürlerde geçip yalnızca Türkçede kırılabilir.
 
 ## Ana projelere alınan düzeltmeler
 
@@ -14,12 +14,18 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 
 ## Ön sürümü kurun
 
+**Tayland takvimi kontrolü.** Kaynaktan derlenen 0.4 sürümü varsayılan kültürlere `th-TH` ekler. Tayland'ın standart Budist takviminde `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` sonucu `2559-01-01` olur. Miladi tarih bekleyen bir test böylece eksik bir biçim sağlayıcısını ortaya çıkarabilir.
+
+NuGet’teki 0.3 ön sürümü ve aynı etiketli GitHub Action varsayılan olarak dört kültür kullanır. Bu sürümde beşini de denemek için `--cultures en-US,tr-TR,de-DE,ar-SA,th-TH` verin. Belirttiğiniz liste varsayılanların yerini alır.
+
 .NET 10 SDK ile [CultureGuard 0.3.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
 
 ```sh
 dotnet tool install --global CultureGuard --version 0.3.0-preview.1
 cultureguard Testlerim/Testlerim.csproj --lang tr
 ```
+
+Tek seferlik deneme için `dnx CultureGuard@0.3.0-preview.1 Testlerim/Testlerim.csproj --cultures en-US,tr-TR,de-DE,ar-SA,th-TH --lang tr` komutunu kullanın.
 
 Aracı yalnızca bu klasöre kurmak için `--global` yerine `--tool-path ./tools` kullanın ve `./tools/cultureguard` komutunu çalıştırın.
 
@@ -36,7 +42,7 @@ Bu örnek özellikle hatalı testler içerir. Çıkış kodu 1 beklenir. Başar�
 ## Kendi projeniz
 
 ```sh
-dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA --lang tr
+dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --cultures en-US,tr-TR,de-DE,ar-SA,th-TH --lang tr
 ```
 
 Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Araç testlerinizi tekrar çalıştırır. Yalnızca güvendiğiniz projelerde ve tekrarlanabilen testlerle kullanın. Raporu paylaşmadan önce yerel dosya yollarını ve hata mesajlarını kontrol edin.
@@ -47,29 +53,31 @@ Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Araç te
 
 Bir testin tek bir kültürde kırılması, sorunun doğrudan ürün kodunda olduğunu kanıtlamaz. Beklenen değeri oluşturan test kodunu da kontrol edin.
 
-## Yerel NuGet paketi (`0.3.0-preview.1`)
+## Yerel NuGet paketi (`0.4.0-preview.1`)
 
 NuGet.org'a yayın yapmadan aracı yerel paketleyip kurabilirsiniz:
 
 ```sh
 dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
-dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.3.0-preview.1
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.4.0-preview.1
 ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe --lang tr
 ```
 
+**Eski NUnit projeleri.** Windows’ta NUnit 3.13.3 ile `th-TH` altında testler keşfedilirken `NamespaceTreeBuilder` yığın taşmasına neden oldu. Aynı testleri NUnit 3.14.0 ile çalıştırabildik. Bu hatayı görürseniz NUnit’i güncelleyin veya o projede Tayland kültürünü atlamak için `--cultures en-US,tr-TR,de-DE,ar-SA` kullanın.
+
 ## GitHub Action
 
-Depo kökündeki [`action.yml`](action.yml) bileşik GitHub Action'ı, herkese açık bir NuGet paketine ihtiyaç duymadan `github.action_path` içinden aracı derleyip Windows ve Linux üzerinde `pwsh` ile çalıştırır:
+Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/main/action.yml) bileşik GitHub Action'ı, herkese açık bir NuGet paketine ihtiyaç duymadan `github.action_path` içinden aracı derleyip Windows ve Linux üzerinde `pwsh` ile çalıştırır:
 
 ```yaml
 - id: cultureguard
   uses: menes97/CultureGuard@v0.3.0-preview.1
   with:
     project: tests/MyApp.Tests/MyApp.Tests.csproj
-    cultures: en-US,tr-TR,de-DE,ar-SA
+    cultures: en-US,tr-TR,de-DE,ar-SA,th-TH
     framework: net8.0
 ```
 
 `outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
 
-[İngilizce kılavuz ve örnekler](README.md) · [MIT lisansı](LICENSE)
+[İngilizce kılavuz ve örnekler](https://github.com/menes97/CultureGuard/blob/main/README.md) · [MIT lisansı](https://github.com/menes97/CultureGuard/blob/main/LICENSE)

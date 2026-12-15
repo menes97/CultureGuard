@@ -62,7 +62,7 @@ internal static class CliMessages
 
         Seçenekler:
           -p, --project <yol>          Test projesi (.csproj)
-          --cultures <liste>           Virgülle ayrılmış kültür listesi (varsayılan: en-US,tr-TR,de-DE,ar-SA)
+          --cultures <liste>           Virgülle ayrılmış kültür listesi (varsayılan: en-US,tr-TR,de-DE,ar-SA,th-TH)
           -c, --configuration <ad>     Derleme yapılandırması (varsayılan: Debug)
           -f, --framework <tfm>        Hedef framework (tek hedef framework kapsamı)
           --json <yol|->               JSON raporu dosyaya (veya '-' ile stdout'a) yaz
@@ -92,7 +92,7 @@ internal static class CliMessages
 
         Options:
           -p, --project <path>         Test project (.csproj) or directory
-          --cultures <list>            Comma-separated list of cultures (default: en-US,tr-TR,de-DE,ar-SA)
+          --cultures <list>            Comma-separated list of cultures (default: en-US,tr-TR,de-DE,ar-SA,th-TH)
           -c, --configuration <name>   Build configuration (default: Debug)
           -f, --framework <tfm>        Target framework (single target framework scope)
           --json <path|->              Write JSON report to a file (or '-' for stdout)
@@ -132,8 +132,8 @@ internal static class CliMessages
         : $"Invalid culture format: '{trimmed}'.";
 
     public static string InvalidCultureFormatDetails(CliLanguage lang) => IsTurkish(lang)
-        ? "Geçerli BCP 47 kültür adı kullanın (ör. en-US, tr-TR, de-DE, ar-SA) veya 'invariant'."
-        : "Use a valid BCP 47 culture name (e.g., en-US, tr-TR, de-DE, ar-SA) or 'invariant'.";
+        ? "Geçerli BCP 47 kültür adı kullanın (ör. en-US, tr-TR, de-DE, ar-SA, th-TH) veya 'invariant'."
+        : "Use a valid BCP 47 culture name (e.g., en-US, tr-TR, de-DE, ar-SA, th-TH) or 'invariant'.";
 
     public static string UnknownCulture(CliLanguage lang, string trimmed) => IsTurkish(lang)
         ? $"Uygulanamayan veya sistemde tanımlı olmayan kültür: '{trimmed}'."

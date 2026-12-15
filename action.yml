@@ -5,9 +5,9 @@ inputs:
     description: 'Path to the .NET test project (.csproj) or a directory containing a single .csproj.'
     required: true
   cultures:
-    description: 'Comma-separated list of cultures to test (default: en-US,tr-TR,de-DE,ar-SA).'
+    description: 'Comma-separated list of cultures to test (default: en-US,tr-TR,de-DE,ar-SA,th-TH).'
     required: false
-    default: 'en-US,tr-TR,de-DE,ar-SA'
+    default: 'en-US,tr-TR,de-DE,ar-SA,th-TH'
   framework:
     description: 'Optional target framework moniker (e.g. net8.0 or net10.0) for multi-target test projects.'
     required: false

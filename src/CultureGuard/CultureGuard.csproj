@@ -10,7 +10,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>cultureguard</ToolCommandName>
     <PackageId>CultureGuard</PackageId>
-    <Version>0.3.0-preview.1</Version>
+    <Version>0.4.0-preview.1</Version>
     <Title>CultureGuard</Title>
     <Authors>menes97</Authors>
     <Copyright>Copyright (c) 2026 menes97</Copyright>
@@ -20,7 +20,7 @@
     <RepositoryUrl>https://github.com/menes97/CultureGuard</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>testing;culture;globalization;localization;xunit;nunit;mstest;dotnet-tool</PackageTags>
-    <PackageReleaseNotes>English CLI default with --lang tr|en, composite GitHub Action (action.yml), and local NuGet tool package 0.3.0-preview.1.</PackageReleaseNotes>
+    <PackageReleaseNotes>The default culture list now includes th-TH for Thai Buddhist calendar coverage. Explicit --cultures lists still override the defaults.</PackageReleaseNotes>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <Description>Local .NET 10 tool that runs existing xUnit v3 CLI and SDK-based net8.0+ VSTest (xUnit v2, NUnit, MSTest) test suites across multiple cultures in isolated processes without modifying source files.</Description>
   </PropertyGroup>

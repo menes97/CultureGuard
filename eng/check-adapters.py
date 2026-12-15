@@ -13,7 +13,7 @@ adapters = {
         "[TestMethod]", {"MSTest.TestFramework": "4.0.2", "MSTest.TestAdapter": "4.0.2"}
     ),
 }
-cultures = ["en-US", "tr-TR", "de-DE", "ar-SA"]
+cultures = ["en-US", "tr-TR", "de-DE", "ar-SA", "th-TH"]
 
 
 def check(tool, ns, attribute, deps, path):

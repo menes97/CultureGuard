@@ -19,6 +19,7 @@ public sealed record CliOptions(
         "en-US",
         "tr-TR",
         "de-DE",
-        "ar-SA"
+        "ar-SA",
+        "th-TH"
     ];
 }

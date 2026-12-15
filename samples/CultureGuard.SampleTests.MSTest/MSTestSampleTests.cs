@@ -51,6 +51,9 @@ public sealed class MSTestSampleTests
                 Assert.AreEqual("FILE", "file".ToUpper());
                 Assert.AreEqual("12,50", 12.5m.ToString("0.00"));
                 break;
+            case "th-TH":
+                Assert.AreEqual("2559", new DateTime(2016, 1, 1).ToString("yyyy"));
+                break;
             case "ar-SA":
                 Assert.AreEqual("FILE", "file".ToUpper());
                 break;

@@ -15,7 +15,7 @@ public sealed class StringCasingTests
     [Fact]
     public void ToUpperInvariant_File_Expects_FILE_PassesEverywhere()
     {
-        // Safe invariant control: passes under en-US, tr-TR, de-DE, and ar-SA.
+        // Safe invariant control: passes across all default cultures.
         string actual = "file".ToUpperInvariant();
         Assert.Equal("FILE", actual);
     }

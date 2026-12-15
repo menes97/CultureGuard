@@ -6,9 +6,9 @@ namespace CultureGuard.SampleTests;
 public sealed class CalendarAndControlTests(ITestOutputHelper output)
 {
     [Fact]
-    public void Date_ToString_ExpectsGregorianYear_FailsInArabicSaudi()
+    public void Date_ToString_ExpectsGregorianYear()
     {
-        // On Windows ICU, ar-SA defaults to UmAlQuraCalendar (Hijri year 1448 instead of 2026).
+        // A fixed Gregorian year fails with the Thai Buddhist (2569) and Um Al Qura (1448) calendars.
         DateTime date = new(2026, 12, 15);
         string formatted = date.ToString("yyyy-MM-dd");
         Assert.Equal("2026-12-15", formatted);

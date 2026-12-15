@@ -23,7 +23,7 @@ jobs:
       - run: dotnet test tests/CultureGuard.Tests/CultureGuard.Tests.csproj --no-build
       - run: dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
       - name: Install the package built here
-        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.3.0-preview.1
+        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.4.0-preview.1
       - name: Check xUnit v3 and CLI language modes
         shell: pwsh
         run: |
@@ -47,7 +47,6 @@ jobs:
         uses: ./
         with:
           project: samples/CultureGuard.CultureProbe
-          cultures: en-US,tr-TR,de-DE,ar-SA
       - name: Verify passing composite GitHub Action report
         shell: pwsh
         env:
@@ -58,6 +57,9 @@ jobs:
             throw "Expected action report file at '$env:REPORT_PATH'."
           }
           $report = Get-Content -LiteralPath $env:REPORT_PATH -Raw | ConvertFrom-Json
+          if (($report.cultures -join ',') -ne 'en-US,tr-TR,de-DE,ar-SA,th-TH') {
+            throw "Unexpected default cultures in the GitHub Action report."
+          }
           if ($report.summary.passedEverywhere -ne 2 -or $report.summary.cultureDependent -ne 0) {
             throw "Unexpected passing report summary: $($report.summary | ConvertTo-Json -Compress)"
           }
