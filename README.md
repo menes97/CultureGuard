@@ -25,12 +25,14 @@ The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c
 
 ## Install the preview
 
-Download [CultureGuard.0.3.0-preview.1.nupkg](https://github.com/menes97/CultureGuard/releases/download/v0.3.0-preview.1/CultureGuard.0.3.0-preview.1.nupkg) into a new folder named `feed`. With the .NET 10 SDK installed, run these commands from its parent directory.
+With the .NET 10 SDK installed, get [CultureGuard 0.3.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) and run it against a test project you trust.
 
 ```sh
-dotnet tool install CultureGuard --tool-path ./tools --source ./feed --version 0.3.0-preview.1
-./tools/cultureguard path/to/MyApp.Tests.csproj
+dotnet tool install --global CultureGuard --version 0.3.0-preview.1
+cultureguard path/to/MyApp.Tests.csproj
 ```
+
+For a project-specific install, replace `--global` with `--tool-path ./tools` and run `./tools/cultureguard`.
 
 ## Try it in a minute
 

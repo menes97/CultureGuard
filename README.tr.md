@@ -10,12 +10,14 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 
 ## Ön sürümü kurun
 
-[CultureGuard.0.3.0-preview.1.nupkg](https://github.com/menes97/CultureGuard/releases/download/v0.3.0-preview.1/CultureGuard.0.3.0-preview.1.nupkg) dosyasını yeni bir `feed` klasörüne indirin. .NET 10 SDK kuruluysa bir üst klasörden çalıştırın.
+.NET 10 SDK ile [CultureGuard 0.3.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.3.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
 
 ```sh
-dotnet tool install CultureGuard --tool-path ./tools --source ./feed --version 0.3.0-preview.1
-./tools/cultureguard Testlerim/Testlerim.csproj --lang tr
+dotnet tool install --global CultureGuard --version 0.3.0-preview.1
+cultureguard Testlerim/Testlerim.csproj --lang tr
 ```
+
+Aracı yalnızca bu klasöre kurmak için `--global` yerine `--tool-path ./tools` kullanın ve `./tools/cultureguard` komutunu çalıştırın.
 
 ## Hızlı deneme
 
