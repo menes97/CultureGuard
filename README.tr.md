@@ -2,6 +2,12 @@
 
 Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. Örneğin `"file".ToUpper()` Türkçe ortamda `FİLE` üretir. Test `FILE` bekliyorsa diğer üç kültürde geçip yalnızca Türkçede kırılabilir.
 
+## Ana projeye alınan düzeltme
+
+[Humanizer #2039](https://github.com/Humanizr/Humanizer/pull/2039), CultureGuard ile `tr-TR` altında test yaparken ortaya çıkan bir hatayı düzeltti. Humanizer İngilizce kurallarını ilk kez Türkçe ortamda yüklediğinde `"PSEUDOPODIUM".Pluralize()` çağrısı `PSEUDOPODIA` yerine `PSEUDOPODIUMS` döndürüyordu. Sonradan `en-US` ayarına geçmek önbellekteki kuralları değiştirmiyordu.
+
+[Birleşen düzeltmeyle](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c8f0d8725659f1da5a1260f) yerleşik İngilizce kurallar artık kültürden bağımsız eşleşiyor. Kullanıcının tanımladığı kurallar geçerli kültürü kullanmaya devam ediyor.
+
 ## Ön sürümü kurun
 
 [CultureGuard.0.3.0-preview.1.nupkg](https://github.com/menes97/CultureGuard/releases/download/v0.3.0-preview.1/CultureGuard.0.3.0-preview.1.nupkg) dosyasını yeni bir `feed` klasörüne indirin. .NET 10 SDK kuruluysa bir üst klasörden çalıştırın.

@@ -17,6 +17,12 @@ Assert.Equal("FILE", "file".ToUpper());
 
 For a machine identifier, invariant casing or an ordinal comparison may be appropriate. For text meant for a reader, decide which culture the test should use.
 
+## Merged upstream
+
+[Humanizer #2039](https://github.com/Humanizr/Humanizer/pull/2039) fixed a bug that surfaced in a CultureGuard run under `tr-TR`. When Humanizer first loaded its English rules under Turkish culture, `"PSEUDOPODIUM".Pluralize()` returned `PSEUDOPODIUMS` instead of `PSEUDOPODIA`. Switching to `en-US` afterwards left the cached rules unchanged.
+
+The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c8f0d8725659f1da5a1260f) uses invariant matching for built-in English rules and preserves culture-sensitive matching for custom rules.
+
 ## Install the preview
 
 Download [CultureGuard.0.3.0-preview.1.nupkg](https://github.com/menes97/CultureGuard/releases/download/v0.3.0-preview.1/CultureGuard.0.3.0-preview.1.nupkg) into a new folder named `feed`. With the .NET 10 SDK installed, run these commands from its parent directory.
@@ -102,11 +108,10 @@ steps:
 
 A repeatable difference is a lead. It can be caused by the assertion itself, test order, cached state or the library under test. Parameterized test names can change with formatting. An unmatched passing row alone should never be presented as a confirmed failure.
 
-## Findings from real projects
+## Other findings from real projects
 
 - [UnitsNet #1759](https://github.com/angularsen/UnitsNet/pull/1759) shows how a directional mark before a minus sign can break a Json.NET round trip under ar-SA.
 - [Bogus #653](https://github.com/bchavez/Bogus/pull/653) shows how a Swedish test identifier can end up with 1390 as the birth year instead of 1970.
-- [Humanizer #2039](https://github.com/Humanizr/Humanizer/pull/2039) investigates how the culture used when initializing English inflection rules can influence later matches.
 - [NJsonSchema #1959](https://github.com/RicoSuter/NJsonSchema/pull/1959) covers the minus sign emitted for a negative `long` default in generated C#.
 
 These are proposed fixes. The links show their current review status.
