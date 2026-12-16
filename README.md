@@ -27,6 +27,7 @@ The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c
 - [SmartFormat #554](https://github.com/axuno/SmartFormat/pull/554) fixed argument and list index parsing under `ar-SA` so `-0` selects the first item and `-1` is rejected as invalid.
 - [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) made a daylight saving time test parse its fixed timestamp with the invariant culture.
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) made tests independent of localized diagnostic text and negative signs.
+- [iCal.NET #1054](https://github.com/ical-org/ical.net/pull/1054) formatted interpolated iCalendar dates in a recurrence test fixture with `FormattableString.Invariant` so they stay Gregorian under `th-TH` and `ar-SA`.
 
 ## Install the preview
 

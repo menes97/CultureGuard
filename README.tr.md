@@ -12,6 +12,7 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 - [SmartFormat #554](https://github.com/axuno/SmartFormat/pull/554) ile `ar-SA` altında argüman ve liste indekslerinde `-0` ilk öğeyi seçiyor ve `-1` geçersiz kabul ediliyor.
 - [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) bir yaz saati testindeki sabit tarih ve saati kültürden bağımsız olarak ayrıştırıyor.
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) testlerin yerel hata metinlerine ve eksi işaretine bağımlılığını giderdi.
+- [iCal.NET #1054](https://github.com/ical-org/ical.net/pull/1054) bir tekrarlayan etkinlik testindeki iCalendar tarih enterpolasyonunu `FormattableString.Invariant` ile sararak test verisinin `th-TH` ve `ar-SA` altında Miladi kalmasını sağladı.
 
 ## Ön sürümü kurun
 
