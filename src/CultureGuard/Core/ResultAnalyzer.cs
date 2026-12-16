@@ -30,10 +30,11 @@ public static class ResultAnalyzer
     public static IReadOnlyList<string> FindCultureDependentCandidateMethods(
         IReadOnlyList<CultureRunResult> pass1Runs)
     {
+        HashSet<ExactRawIdentity> promotedExactIdentities = FindPromotedExactIdentities(pass1Runs);
         Dictionary<string, List<ParsedTestResult>> byKey = new(StringComparer.Ordinal);
         foreach (CultureRunResult run in pass1Runs)
         {
-            foreach ((string key, ParsedTestResult test) in IndexRunTests(run.Tests, run.Culture))
+            foreach ((string key, ParsedTestResult test) in IndexRunTests(run.Tests, run.Culture, promotedExactIdentities))
             {
                 if (!byKey.TryGetValue(key, out List<ParsedTestResult>? list))
                 {
@@ -78,13 +79,14 @@ public static class ResultAnalyzer
         IReadOnlyList<CultureRunResult> pass2Runs,
         DateTimeOffset? timestampUtc = null)
     {
+        HashSet<ExactRawIdentity> promotedExactIdentities = FindPromotedExactIdentities(pass1Runs);
         Dictionary<string, Dictionary<string, ParsedTestResult>> pass1ByKey = new(StringComparer.Ordinal);
         Dictionary<string, ParsedTestResult> representativeByKey = new(StringComparer.Ordinal);
         List<string> orderedKeys = [];
 
         foreach (CultureRunResult run in pass1Runs)
         {
-            foreach ((string key, ParsedTestResult test) in IndexRunTests(run.Tests, run.Culture))
+            foreach ((string key, ParsedTestResult test) in IndexRunTests(run.Tests, run.Culture, promotedExactIdentities))
             {
                 if (!pass1ByKey.TryGetValue(key, out Dictionary<string, ParsedTestResult>? perCulture))
                 {
@@ -100,7 +102,7 @@ public static class ResultAnalyzer
         Dictionary<string, Dictionary<string, ParsedTestResult>> pass2ByKey = new(StringComparer.Ordinal);
         foreach (CultureRunResult run in pass2Runs)
         {
-            foreach ((string key, ParsedTestResult test) in IndexRunTests(run.Tests, run.Culture))
+            foreach ((string key, ParsedTestResult test) in IndexRunTests(run.Tests, run.Culture, promotedExactIdentities))
             {
                 if (!pass2ByKey.TryGetValue(key, out Dictionary<string, ParsedTestResult>? perCulture))
                 {
@@ -374,16 +376,167 @@ public static class ResultAnalyzer
         return commands;
     }
 
+    private readonly record struct ExactRawIdentity(
+        string UniqueId,
+        string MethodSignature,
+        string DisplayName,
+        string RawParameters);
+
+    private static HashSet<ExactRawIdentity> FindPromotedExactIdentities(
+        IReadOnlyList<CultureRunResult> pass1Runs)
+    {
+        // Only promote exact raw (id + method + display name + raw parameters) matches when the
+        // exact tuple appears uniquely (count == 1) in every Pass 1 culture run. Requiring full
+        // cross-culture coverage prevents comma-decimal subsets (e.g., tr-TR + de-DE) from
+        // peeling away from dot-decimal cultures (e.g., en-US) before numeric normalization runs.
+        if (pass1Runs.Count < 2)
+        {
+            return [];
+        }
+
+        HashSet<ExactRawIdentity>? candidates = null;
+
+        foreach (CultureRunResult run in pass1Runs)
+        {
+            Dictionary<ExactRawIdentity, int> countsInRun = CountExactIdentitiesInRun(run.Tests);
+            HashSet<ExactRawIdentity> uniqueInRun = [];
+
+            foreach ((ExactRawIdentity identity, int count) in countsInRun)
+            {
+                if (count == 1)
+                {
+                    uniqueInRun.Add(identity);
+                }
+            }
+
+            if (candidates is null)
+            {
+                candidates = uniqueInRun;
+            }
+            else
+            {
+                candidates.IntersectWith(uniqueInRun);
+            }
+
+            if (candidates.Count == 0)
+            {
+                break;
+            }
+        }
+
+        return candidates ?? [];
+    }
+
+    private static Dictionary<ExactRawIdentity, int> CountExactIdentitiesInRun(
+        IReadOnlyList<ParsedTestResult> tests)
+    {
+        Dictionary<ExactRawIdentity, int> counts = [];
+        foreach (ParsedTestResult test in tests)
+        {
+            if (TryCreateExactRawIdentity(test, out ExactRawIdentity identity))
+            {
+                counts.TryGetValue(identity, out int count);
+                counts[identity] = count + 1;
+            }
+        }
+
+        return counts;
+    }
+
+    private static bool TryCreateExactRawIdentity(ParsedTestResult test, out ExactRawIdentity identity)
+    {
+        string? uniqueId = test.UniqueId?.Trim();
+        if (string.IsNullOrEmpty(uniqueId))
+        {
+            identity = default;
+            return false;
+        }
+
+        string methodSignature = BuildMethodSignature(test).Trim();
+        string displayName = test.DisplayName.Trim();
+        if (string.IsNullOrEmpty(methodSignature) || string.IsNullOrEmpty(displayName))
+        {
+            identity = default;
+            return false;
+        }
+
+        string rawParameters = ExtractRawParameters(test);
+        identity = new ExactRawIdentity(uniqueId, methodSignature, displayName, rawParameters);
+        return true;
+    }
+
+    private static string ExtractRawParameters(ParsedTestResult test)
+    {
+        if (!string.IsNullOrWhiteSpace(test.Parameters))
+        {
+            return test.Parameters.Trim();
+        }
+
+        return XunitXmlParser.ExtractParameters(test.DisplayName, test.TypeName, test.MethodName)?.Trim()
+            ?? string.Empty;
+    }
+
+    private static string BuildExactMatchKey(ExactRawIdentity identity)
+    {
+        string id = EscapeExactKeySegment(identity.UniqueId);
+        string method = EscapeExactKeySegment(identity.MethodSignature);
+        string displayName = EscapeExactKeySegment(identity.DisplayName);
+        string parameters = EscapeExactKeySegment(identity.RawParameters);
+        return string.IsNullOrEmpty(parameters)
+            ? $"exact:{id}|{method}|{displayName}"
+            : $"exact:{id}|{method}|{displayName}|{parameters}";
+    }
+
+    private static string EscapeExactKeySegment(string value)
+    {
+        if (value.IndexOfAny(['\\', '|']) < 0)
+        {
+            return value;
+        }
+
+        StringBuilder sb = new(value.Length + 4);
+        foreach (char c in value)
+        {
+            if (c is '\\' or '|')
+            {
+                sb.Append('\\');
+            }
+
+            sb.Append(c);
+        }
+
+        return sb.ToString();
+    }
+
     private static IReadOnlyList<(string Key, ParsedTestResult Test)> IndexRunTests(
         IReadOnlyList<ParsedTestResult> tests,
-        string? culture)
+        string? culture,
+        IReadOnlySet<ExactRawIdentity>? promotedExactIdentities = null)
     {
         List<(string, ParsedTestResult)> indexed = new(tests.Count);
+        Dictionary<ExactRawIdentity, int>? exactCountsInRun =
+            promotedExactIdentities is { Count: > 0 }
+                ? CountExactIdentitiesInRun(tests)
+                : null;
         Dictionary<string, int> occurrences = new(StringComparer.Ordinal);
 
         foreach (ParsedTestResult test in tests)
         {
-            string baseKey = BuildMatchKey(test, culture);
+            string baseKey;
+            if (promotedExactIdentities is { Count: > 0 }
+                && exactCountsInRun is not null
+                && TryCreateExactRawIdentity(test, out ExactRawIdentity exactIdentity)
+                && promotedExactIdentities.Contains(exactIdentity)
+                && exactCountsInRun.TryGetValue(exactIdentity, out int exactCount)
+                && exactCount == 1)
+            {
+                baseKey = BuildExactMatchKey(exactIdentity);
+            }
+            else
+            {
+                baseKey = BuildMatchKey(test, culture);
+            }
+
             occurrences.TryGetValue(baseKey, out int count);
             count++;
             occurrences[baseKey] = count;

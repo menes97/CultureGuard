@@ -405,6 +405,11 @@ public static class TerminalReportWriter
                 TestFrameworkKind.MSTest => "VSTest (MSTest)",
                 _ => "VSTest"
             },
+            TestRunnerKind.MicrosoftTestingPlatform => frameworkKind switch
+            {
+                TestFrameworkKind.TUnit => "Microsoft.Testing.Platform (TUnit)",
+                _ => "Microsoft.Testing.Platform"
+            },
             _ => runnerKind.ToString()
         };
 }

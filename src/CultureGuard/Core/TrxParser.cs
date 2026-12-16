@@ -455,7 +455,7 @@ public static class TrxParser
         {
             "passed" or "warning" => TestOutcome.Pass,
             "failed" or "error" or "timeout" or "aborted" or "passedbutrunaborted" or "notrunnable" => TestOutcome.Fail,
-            "notexecuted" or "inconclusive" => TestOutcome.Skip,
+            "notexecuted" or "inconclusive" or "skipped" => TestOutcome.Skip,
             _ => TestOutcome.NotRun
         };
 

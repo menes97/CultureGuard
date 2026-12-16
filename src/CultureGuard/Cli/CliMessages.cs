@@ -50,7 +50,7 @@ internal static class CliMessages
 
     public static string HelpText(CliLanguage lang) => IsTurkish(lang)
         ? """
-        CultureGuard — xUnit v3 CLI ve klasik VSTest (xUnit v2, NUnit, MSTest; net8.0+) testlerini çoklu kültürde ayrı süreçlerde doğrulama aracı (.NET 10)
+        CultureGuard — xUnit v3 CLI, klasik VSTest (xUnit v2, NUnit, MSTest; net8.0+) ve TUnit (Microsoft.Testing.Platform; net8.0+) testlerini çoklu kültürde ayrı süreçlerde doğrulama aracı (.NET 10)
 
         Kullanım:
           cultureguard <TestProject.csproj> [seçenekler]
@@ -59,6 +59,7 @@ internal static class CliMessages
         Desteklenen test projeleri:
           - xUnit v3 yerel CLI çalıştırıcısı (<OutputType>Exe</OutputType>)
           - SDK tabanlı net8.0+ Microsoft.NET.Test.Sdk kullanan klasik VSTest projeleri (xUnit v2, NUnit, MSTest; TRX + DOTNET_STARTUP_HOOKS)
+          - SDK tabanlı net8.0+ TUnit Microsoft.Testing.Platform projeleri (<OutputType>Exe</OutputType>; TRX + hedef sürece kapsamlı DOTNET_STARTUP_HOOKS)
 
         Seçenekler:
           -p, --project <yol>          Test projesi (.csproj)
@@ -80,7 +81,7 @@ internal static class CliMessages
           2  Yapılandırma/çalıştırıcı hatası (geçersiz kültür, boş test kümesi, derleme/rapor/testhost kancası hatası)
         """
         : """
-        CultureGuard — Run xUnit v3 CLI and classic VSTest (xUnit v2, NUnit, MSTest; net8.0+) tests across multiple cultures in isolated processes (.NET 10)
+        CultureGuard — Run xUnit v3 CLI, classic VSTest (xUnit v2, NUnit, MSTest; net8.0+), and TUnit (Microsoft.Testing.Platform; net8.0+) tests across multiple cultures in isolated processes (.NET 10)
 
         Usage:
           cultureguard <TestProject.csproj> [options]
@@ -89,6 +90,7 @@ internal static class CliMessages
         Supported test projects:
           - Native xUnit v3 CLI runner (<OutputType>Exe</OutputType>)
           - SDK-style net8.0+ classic VSTest projects using Microsoft.NET.Test.Sdk (xUnit v2, NUnit, MSTest; TRX + DOTNET_STARTUP_HOOKS)
+          - SDK-style net8.0+ TUnit Microsoft.Testing.Platform projects (<OutputType>Exe</OutputType>; TRX + scoped target-process DOTNET_STARTUP_HOOKS)
 
         Options:
           -p, --project <path>         Test project (.csproj) or directory
@@ -205,9 +207,72 @@ internal static class CliMessages
         ? $"Yalnız SDK tabanlı .NET projeleri desteklenir: '{projectPath}'."
         : $"Only SDK-style .NET projects are supported: '{projectPath}'.";
 
+    public static string MissingPinnedSdkMessage(
+        CliLanguage lang,
+        string projectPath,
+        string? requestedSdkVersion,
+        string? globalJsonPath)
+    {
+        bool hasVersion = !string.IsNullOrWhiteSpace(requestedSdkVersion);
+        bool hasGlobalJson = !string.IsNullOrWhiteSpace(globalJsonPath);
+
+        if (IsTurkish(lang))
+        {
+            if (hasVersion && hasGlobalJson)
+            {
+                return $"'{projectPath}' projesi için '{globalJsonPath}' dosyasında sabitlenen .NET SDK {requestedSdkVersion} kurulu değil.";
+            }
+
+            if (hasVersion)
+            {
+                return $"'{projectPath}' projesi için gereken sabitlenmiş .NET SDK {requestedSdkVersion} kurulu değil.";
+            }
+
+            if (hasGlobalJson)
+            {
+                return $"'{projectPath}' projesi için '{globalJsonPath}' dosyasıyla uyumlu bir .NET SDK kurulu değil.";
+            }
+
+            return $"'{projectPath}' projesi değerlendirilirken uyumlu bir .NET SDK bulunamadı.";
+        }
+
+        if (hasVersion && hasGlobalJson)
+        {
+            return $"Missing pinned .NET SDK {requestedSdkVersion} required by '{globalJsonPath}' for project '{projectPath}'.";
+        }
+
+        if (hasVersion)
+        {
+            return $"Missing pinned .NET SDK {requestedSdkVersion} required for project '{projectPath}'.";
+        }
+
+        if (hasGlobalJson)
+        {
+            return $"A compatible .NET SDK required by '{globalJsonPath}' is not installed for project '{projectPath}'.";
+        }
+
+        return $"A compatible .NET SDK was not found while evaluating '{projectPath}'.";
+    }
+
     public static string MtpRunnerUnsupported(CliLanguage lang) => IsTurkish(lang)
-        ? "Hedef projede Microsoft.Testing.Platform çalıştırıcısı etkin. CultureGuard yalnızca xUnit v3 yerel CLI ve Microsoft.NET.Test.Sdk tabanlı klasik VSTest çalıştırıcısını destekler."
-        : "Microsoft.Testing.Platform runner is enabled in the target project. CultureGuard only supports the native xUnit v3 CLI runner and classic VSTest projects using Microsoft.NET.Test.Sdk.";
+        ? "Hedef projede desteklenmeyen bir Microsoft.Testing.Platform çalıştırıcısı etkin. CultureGuard yalnızca xUnit v3 yerel CLI, Microsoft.NET.Test.Sdk tabanlı klasik VSTest ve TUnit (Microsoft.Testing.Platform) projelerini destekler."
+        : "An unsupported Microsoft.Testing.Platform runner is enabled in the target project. CultureGuard supports the native xUnit v3 CLI runner, classic VSTest projects using Microsoft.NET.Test.Sdk, and TUnit on Microsoft.Testing.Platform.";
+
+    public static string TUnitNotExecutable(CliLanguage lang, string outputType) => IsTurkish(lang)
+        ? $"TUnit Microsoft.Testing.Platform test projesi çalıştırılabilir değil (OutputType='{outputType}', beklenen='Exe')."
+        : $"TUnit Microsoft.Testing.Platform test project is not executable (OutputType='{outputType}', expected='Exe').";
+
+    public static string TUnitNotExecutableDetails(CliLanguage lang) => IsTurkish(lang)
+        ? "TUnit Microsoft.Testing.Platform çalıştırıcısı '<OutputType>Exe</OutputType>' gerektirir."
+        : "The TUnit Microsoft.Testing.Platform runner requires '<OutputType>Exe</OutputType>'.";
+
+    public static string TUnitUnsupportedTargetFramework(CliLanguage lang, string targetFramework) => IsTurkish(lang)
+        ? $"TUnit Microsoft.Testing.Platform desteği yalnızca SDK tabanlı net8.0 ve üstü hedefler için desteklenir (mevcut hedef: '{targetFramework}')."
+        : $"TUnit Microsoft.Testing.Platform support requires SDK-style net8.0 or later targets (current target: '{targetFramework}').";
+
+    public static string TUnitUnsupportedTargetFrameworkDetails(CliLanguage lang) => IsTurkish(lang)
+        ? "net48 / netstandard / net6.0 / net7.0 hedefleri bu çalıştırıcıda desteklenmez."
+        : "net48 / netstandard / net6.0 / net7.0 targets are not supported by this runner.";
 
     public static string XunitV3NotExecutable(CliLanguage lang, string outputType) => IsTurkish(lang)
         ? $"xUnit v3 test projesi çalıştırılabilir değil (OutputType='{outputType}', beklenen='Exe')."
@@ -238,8 +303,8 @@ internal static class CliMessages
         : $"Target project is not a supported test project (OutputType='{outputType}', TargetFramework='{targetFramework}').";
 
     public static string UnsupportedTestProjectDetails(CliLanguage lang) => IsTurkish(lang)
-        ? "CultureGuard, xUnit v3 yerel CLI (<OutputType>Exe</OutputType>) veya SDK tabanlı net8.0+ Microsoft.NET.Test.Sdk kullanan klasik VSTest (xUnit v2, NUnit, MSTest) projelerini destekler."
-        : "CultureGuard supports native xUnit v3 CLI (<OutputType>Exe</OutputType>) and SDK-style net8.0+ classic VSTest (xUnit v2, NUnit, MSTest) projects using Microsoft.NET.Test.Sdk.";
+        ? "CultureGuard, xUnit v3 yerel CLI (<OutputType>Exe</OutputType>), SDK tabanlı net8.0+ Microsoft.NET.Test.Sdk kullanan klasik VSTest (xUnit v2, NUnit, MSTest) ve SDK tabanlı net8.0+ TUnit Microsoft.Testing.Platform projelerini destekler."
+        : "CultureGuard supports native xUnit v3 CLI (<OutputType>Exe</OutputType>), SDK-style net8.0+ classic VSTest (xUnit v2, NUnit, MSTest) projects using Microsoft.NET.Test.Sdk, and SDK-style net8.0+ TUnit Microsoft.Testing.Platform projects.";
 
     public static string NoBuildMissingTargetAssembly(CliLanguage lang, string targetPath) => IsTurkish(lang)
         ? $"--no-build verildi ancak derlenmiş test derlemesi bulunamadı: '{targetPath}'."
@@ -289,6 +354,34 @@ internal static class CliMessages
     public static string StartupHookNonTestHost(CliLanguage lang, string host, string entryAssembly) => IsTurkish(lang)
         ? $"Başlangıç kancası işaretçisi gerçek bir testhost sürecine ait değil (host='{host}', entry='{entryAssembly}')."
         : $"Startup hook marker does not belong to a real testhost process (host='{host}', entry='{entryAssembly}').";
+
+    public static string StartupHookTargetProcessMarkerMissing(CliLanguage lang, string expectedCulture, string targetAssemblyName) => IsTurkish(lang)
+        ? $"'{expectedCulture}' kültürü için DOTNET_STARTUP_HOOKS hedef test sürecinde ('{targetAssemblyName}') çalıştığını kanıtlayamadı (kanca işaret dosyası oluşmadı)."
+        : $"DOTNET_STARTUP_HOOKS did not confirm execution inside the target test process ('{targetAssemblyName}') for culture '{expectedCulture}' (startup hook marker file was not created).";
+
+    public static string StartupHookWrongTargetProcess(
+        CliLanguage lang,
+        string expectedTargetPath,
+        string actualEntryAssembly,
+        string actualEntryAssemblyPath) => IsTurkish(lang)
+        ? $"Başlangıç kancası işaretçisi beklenen hedef test sürecine ait değil (beklenen='{expectedTargetPath}', gerçekleşen entry='{actualEntryAssembly}', yol='{actualEntryAssemblyPath}')."
+        : $"Startup hook marker does not match the expected target test process (expected='{expectedTargetPath}', actual entry='{actualEntryAssembly}', path='{actualEntryAssemblyPath}').";
+
+    public static string StartupHookTargetProcessReportedError(CliLanguage lang, string expectedCulture, string targetAssemblyName, string? error) => IsTurkish(lang)
+        ? $"Hedef test süreci ('{targetAssemblyName}') başlangıç kancası '{expectedCulture}' kültürünü uygularken hata bildirdi: {error ?? "bilinmeyen hata"}"
+        : $"Target test process ('{targetAssemblyName}') startup hook reported an error while applying culture '{expectedCulture}': {error ?? "unknown error"}";
+
+    public static string StartupHookTargetProcessCultureMismatch(
+        CliLanguage lang,
+        string expectedCulture,
+        string targetAssemblyName,
+        string expectedName,
+        string currentCulture,
+        string currentUiCulture,
+        string defaultCulture,
+        string defaultUiCulture) => IsTurkish(lang)
+        ? $"Hedef test süreci ('{targetAssemblyName}') içinde beklenen '{expectedCulture}' kültürü doğrulanamadı: Beklenen='{expectedName}', CurrentCulture='{currentCulture}', CurrentUICulture='{currentUiCulture}', DefaultThreadCurrentCulture='{defaultCulture}', DefaultThreadCurrentUICulture='{defaultUiCulture}'."
+        : $"Could not verify expected culture '{expectedCulture}' inside target test process ('{targetAssemblyName}'): Expected='{expectedName}', CurrentCulture='{currentCulture}', CurrentUICulture='{currentUiCulture}', DefaultThreadCurrentCulture='{defaultCulture}', DefaultThreadCurrentUICulture='{defaultUiCulture}'.";
 
     public static string StartupHookCultureMismatch(
         CliLanguage lang,
@@ -350,6 +443,26 @@ internal static class CliMessages
     public static string VsTestUnexpectedExitCode(CliLanguage lang, string culture, int passNumber, int exitCode) => IsTurkish(lang)
         ? $"'{culture}' (tur {passNumber}) VSTest çalıştırıcısı başarısız test olmadığı halde çıkış kodu {exitCode} döndürdü."
         : $"VSTest runner exited with code {exitCode} for culture '{culture}' (pass {passNumber}) despite having no failed tests.";
+
+    public static string TUnitCultureApplyFailed(CliLanguage lang, string culture, int exitCode) => IsTurkish(lang)
+        ? $"TUnit Microsoft.Testing.Platform çalıştırıcısı '{culture}' kültürünü uygulayamadı (çıkış kodu {exitCode})."
+        : $"TUnit Microsoft.Testing.Platform runner could not apply culture '{culture}' (exit code {exitCode}).";
+
+    public static string TUnitTrxMissing(CliLanguage lang, string culture, int passNumber, string resultsDir) => IsTurkish(lang)
+        ? $"'{culture}' (tur {passNumber}) için TUnit TRX raporu oluşmadı: '{resultsDir}'."
+        : $"TUnit TRX report was not created for culture '{culture}' (pass {passNumber}): '{resultsDir}'.";
+
+    public static string TUnitRunnerError(CliLanguage lang, string culture, int passNumber) => IsTurkish(lang)
+        ? $"'{culture}' (tur {passNumber}) sırasında TUnit Microsoft.Testing.Platform çalıştırıcı hatası oluştu."
+        : $"TUnit Microsoft.Testing.Platform runner error occurred for culture '{culture}' (pass {passNumber}).";
+
+    public static string TUnitRunnerErrorExitCode(CliLanguage lang, string culture, int passNumber, int exitCode) => IsTurkish(lang)
+        ? $"'{culture}' (tur {passNumber}) sırasında TUnit Microsoft.Testing.Platform çalıştırıcısı hata kodu {exitCode} ile sonlandı."
+        : $"TUnit Microsoft.Testing.Platform runner exited with error code {exitCode} for culture '{culture}' (pass {passNumber}).";
+
+    public static string TUnitUnexpectedExitCode(CliLanguage lang, string culture, int passNumber, int exitCode) => IsTurkish(lang)
+        ? $"'{culture}' (tur {passNumber}) TUnit çalıştırıcısı başarısız test olmadığı halde çıkış kodu {exitCode} döndürdü."
+        : $"TUnit runner exited with code {exitCode} for culture '{culture}' (pass {passNumber}) despite having no failed tests.";
 
     public static string XunitCultureApplyFailed(CliLanguage lang, string culture, int exitCode) => IsTurkish(lang)
         ? $"xUnit v3 çalıştırıcısı '{culture}' kültürünü uygulayamadı (çıkış kodu {exitCode})."

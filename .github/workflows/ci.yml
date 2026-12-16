@@ -23,7 +23,7 @@ jobs:
       - run: dotnet test tests/CultureGuard.Tests/CultureGuard.Tests.csproj --no-build
       - run: dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
       - name: Install the package built here
-        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.4.0-preview.1
+        run: dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.5.0-preview.1
       - name: Check xUnit v3 and CLI language modes
         shell: pwsh
         run: |

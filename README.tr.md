@@ -18,16 +18,16 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 
 **Tayland takvimi kontrolü.** `0.4.0-preview.1` sürümü varsayılan kültürlere `th-TH` ekler. Tayland'ın standart Budist takviminde `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` sonucu `2559-01-01` olur. Miladi tarih bekleyen bir test böylece eksik bir biçim sağlayıcısını ortaya çıkarabilir.
 
-NuGet’teki `0.4.0-preview.1` ön sürümü ve `v0.4.0-preview.1` etiketli GitHub Action varsayılan olarak beş kültür kullanır: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Özel bir liste için `--cultures` verebilirsiniz. Belirttiğiniz liste varsayılanların yerini alır.
+NuGet’teki `0.5.0-preview.1` ön sürümü ve `v0.5.0-preview.1` etiketli GitHub Action varsayılan olarak beş kültür kullanır: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Özel bir liste için `--cultures` verebilirsiniz. Belirttiğiniz liste varsayılanların yerini alır.
 
-.NET 10 SDK ile [CultureGuard 0.4.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.4.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
+.NET 10 SDK ile [CultureGuard 0.5.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.5.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
 
 ```sh
-dotnet tool install --global CultureGuard --version 0.4.0-preview.1
+dotnet tool install --global CultureGuard --version 0.5.0-preview.1
 cultureguard Testlerim/Testlerim.csproj --lang tr
 ```
 
-Tek seferlik deneme için `dnx CultureGuard@0.4.0-preview.1 Testlerim/Testlerim.csproj --lang tr` komutunu kullanın.
+Tek seferlik deneme için `dnx CultureGuard@0.5.0-preview.1 Testlerim/Testlerim.csproj --lang tr` komutunu kullanın.
 
 Aracı yalnızca bu klasöre kurmak için `--global` yerine `--tool-path ./tools` kullanın ve `./tools/cultureguard` komutunu çalıştırın.
 
@@ -47,7 +47,7 @@ Bu örnek özellikle hatalı testler içerir. Çıkış kodu 1 beklenir. Başar�
 dotnet run --project src/CultureGuard -- ../Testlerim/Testlerim.csproj -f net8.0 --lang tr
 ```
 
-Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Varsayılan olarak `en-US,tr-TR,de-DE,ar-SA,th-TH` kültürleri çalışır. `--cultures` ile verdiğiniz özel liste varsayılanların yerini alır. Araç testlerinizi tekrar çalıştırır. Yalnızca güvendiğiniz projelerde ve tekrarlanabilen testlerle kullanın. Raporu paylaşmadan önce yerel dosya yollarını ve hata mesajlarını kontrol edin.
+Test projesinin gerektirdiği .NET SDK (örneğin `global.json` ile sabitlenen sürüm) ve çalışma zamanı kurulu olmalı. Varsayılan olarak `en-US,tr-TR,de-DE,ar-SA,th-TH` kültürleri çalışır. `--cultures` ile verdiğiniz özel liste varsayılanların yerini alır. Araç testlerinizi tekrar çalıştırır. Yalnızca güvendiğiniz projelerde ve tekrarlanabilen testlerle kullanın. Raporu paylaşmadan önce yerel dosya yollarını ve hata mesajlarını kontrol edin.
 
 - **0** Bulgusuz koşu. Eşleştirilemeyen başarılı kayıtlar ayrıca gösterilebilir.
 - **1** Kültüre bağlı, sürekli veya ikinci koşuda değişen başarısızlık.
@@ -55,13 +55,19 @@ Test projesinin hedeflediği .NET çalışma zamanı da kurulu olmalı. Varsayı
 
 Bir testin tek bir kültürde kırılması, sorunun doğrudan ürün kodunda olduğunu kanıtlamaz. Beklenen değeri oluşturan test kodunu da kontrol edin.
 
-## Yerel NuGet paketi (`0.4.0-preview.1`)
+## Yerel NuGet paketi (`0.5.0-preview.1`)
+
+`0.5.0-preview.1` sürümündeki yenilikler
+
+- **Deneysel TUnit MTP desteği:** yalnızca `--report-trx` ile çalışan çalıştırılabilir TUnit Microsoft.Testing.Platform projelerini .NET başlangıç kancasıyla çalıştırır (genel Microsoft.Testing.Platform desteği değildir).
+- **Eksik SDK yönlendirmesi:** `global.json` veya proje kurulu olmayan bir .NET SDK sürümü istediğinde daha açık yönlendirme verir.
+- **MSTest eşleştirme iyileştirmesi:** kültür başına tekil ham test kimliği ve görünen ad eşleşmesine öncelik vererek `(3,8)` gibi virgüllü tam sayı çiftlerinin `tr-TR` ve `de-DE` altında ondalık sanılıp belirsiz kayıt üretmesini önler.
 
 Aracı kaynaktan yerel olarak paketleyip kurabilirsiniz:
 
 ```sh
 dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
-dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.4.0-preview.1
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.5.0-preview.1
 ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe --lang tr
 ```
 
@@ -73,7 +79,7 @@ Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/mai
 
 ```yaml
 - id: cultureguard
-  uses: menes97/CultureGuard@v0.4.0-preview.1
+  uses: menes97/CultureGuard@v0.5.0-preview.1
   with:
     project: tests/MyApp.Tests/MyApp.Tests.csproj
     framework: net8.0

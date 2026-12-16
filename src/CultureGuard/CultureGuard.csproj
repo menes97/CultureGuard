@@ -10,7 +10,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>cultureguard</ToolCommandName>
     <PackageId>CultureGuard</PackageId>
-    <Version>0.4.0-preview.1</Version>
+    <Version>0.5.0-preview.1</Version>
     <Title>CultureGuard</Title>
     <Authors>menes97</Authors>
     <Copyright>Copyright (c) 2026 menes97</Copyright>
@@ -19,10 +19,10 @@
     <PackageProjectUrl>https://github.com/menes97/CultureGuard</PackageProjectUrl>
     <RepositoryUrl>https://github.com/menes97/CultureGuard</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>testing;culture;globalization;localization;xunit;nunit;mstest;dotnet-tool</PackageTags>
-    <PackageReleaseNotes>The default culture list now includes th-TH for Thai Buddhist calendar coverage. Explicit --cultures lists still override the defaults.</PackageReleaseNotes>
+    <PackageTags>testing;culture;globalization;localization;xunit;nunit;mstest;tunit;dotnet-tool</PackageTags>
+    <PackageReleaseNotes>Adds native TUnit Microsoft.Testing.Platform support with exact target process startup hook verification and friendly pinned .NET SDK diagnostics on MSBuild failure.</PackageReleaseNotes>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-    <Description>Local .NET 10 tool that runs existing xUnit v3 CLI and SDK-based net8.0+ VSTest (xUnit v2, NUnit, MSTest) test suites across multiple cultures in isolated processes without modifying source files.</Description>
+    <Description>Local .NET 10 tool that runs existing xUnit v3 CLI, classic net8.0+ VSTest (xUnit v2, NUnit, MSTest), and net8.0+ TUnit Microsoft.Testing.Platform test suites across multiple cultures in isolated processes without modifying source files.</Description>
   </PropertyGroup>
 
   <ItemGroup>

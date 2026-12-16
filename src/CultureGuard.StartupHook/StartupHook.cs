@@ -9,6 +9,7 @@ internal class StartupHook
     private const string CultureEnvVar = "CULTUREGUARD_CULTURE";
     private const string MarkerFileEnvVar = "CULTUREGUARD_HOOK_MARKER_FILE";
     private const string TargetDirEnvVar = "CULTUREGUARD_HOOK_TARGET_DIR";
+    private const string TargetAssemblyEnvVar = "CULTUREGUARD_HOOK_TARGET_ASSEMBLY";
 
     public static void Initialize()
     {
@@ -18,9 +19,30 @@ internal class StartupHook
             return;
         }
 
-        if (!IsTestHostProcess(out string hostIdentity, out string entryName, out string processPath))
+        string? targetAssembly = Environment.GetEnvironmentVariable(TargetAssemblyEnvVar);
+        string hostIdentity;
+        string entryName;
+        string entryAssemblyPath;
+        string processPath;
+        string targetMode;
+        bool matched = !string.IsNullOrWhiteSpace(targetAssembly)
+            ? IsExactTargetAssemblyProcess(
+                targetAssembly,
+                out hostIdentity,
+                out entryName,
+                out entryAssemblyPath,
+                out processPath,
+                out targetMode)
+            : IsTestHostProcess(
+                out hostIdentity,
+                out entryName,
+                out entryAssemblyPath,
+                out processPath,
+                out targetMode);
+
+        if (!matched)
         {
-            // Do not alter dotnet / vstest.console / datacollector processes and never emit a fake marker.
+            // Do not alter dotnet / vstest.console / datacollector or unrelated child processes and never emit a fake marker.
             return;
         }
 
@@ -57,8 +79,10 @@ internal class StartupHook
                 TryWriteMarker(
                     markerPath,
                     status: "error",
+                    targetMode: targetMode,
                     hostIdentity: hostIdentity,
                     entryName: entryName,
+                    entryAssemblyPath: entryAssemblyPath,
                     processPath: processPath,
                     requestedCulture: trimmedCulture,
                     currentCulture: actualCurrent,
@@ -66,14 +90,16 @@ internal class StartupHook
                     defaultCulture: actualDefault,
                     defaultUiCulture: actualDefaultUi,
                     error: $"CultureMismatch: {mismatch}");
-                throw new InvalidOperationException($"CultureGuard StartupHook could not verify applied culture in testhost: {mismatch}");
+                throw new InvalidOperationException($"CultureGuard StartupHook could not verify applied culture in target test process: {mismatch}");
             }
 
             TryWriteMarker(
                 markerPath,
                 status: "ok",
+                targetMode: targetMode,
                 hostIdentity: hostIdentity,
                 entryName: entryName,
+                entryAssemblyPath: entryAssemblyPath,
                 processPath: processPath,
                 requestedCulture: trimmedCulture,
                 currentCulture: actualCurrent,
@@ -87,8 +113,10 @@ internal class StartupHook
             TryWriteMarker(
                 markerPath,
                 status: "error",
+                targetMode: targetMode,
                 hostIdentity: hostIdentity,
                 entryName: entryName,
+                entryAssemblyPath: entryAssemblyPath,
                 processPath: processPath,
                 requestedCulture: trimmedCulture,
                 currentCulture: CultureInfo.CurrentCulture.Name,
@@ -100,12 +128,84 @@ internal class StartupHook
         }
     }
 
-    private static bool IsTestHostProcess(out string hostIdentity, out string entryName, out string processPath)
+    private static bool IsExactTargetAssemblyProcess(
+        string targetAssembly,
+        out string hostIdentity,
+        out string entryName,
+        out string entryAssemblyPath,
+        out string processPath,
+        out string targetMode)
+    {
+        processPath = Environment.ProcessPath ?? string.Empty;
+        Assembly? entryAssembly = Assembly.GetEntryAssembly();
+        entryName = entryAssembly?.GetName().Name ?? string.Empty;
+        entryAssemblyPath = entryAssembly?.Location ?? string.Empty;
+        targetMode = "exact-assembly";
+        hostIdentity = string.Empty;
+
+        string[] cmdArgs = Environment.GetCommandLineArgs();
+        string arg0 = cmdArgs.Length > 0 ? cmdArgs[0] : string.Empty;
+        string arg0Name = SafeGetFileNameWithoutExtension(arg0);
+
+        if (IsExcludedHostName(entryName))
+        {
+            return false;
+        }
+
+        string expectedTargetPath;
+        try
+        {
+            expectedTargetPath = Path.GetFullPath(targetAssembly.Trim());
+        }
+        catch
+        {
+            return false;
+        }
+
+        string expectedAssemblyName = SafeGetFileNameWithoutExtension(expectedTargetPath);
+        string? expectedTargetDir = Path.GetDirectoryName(expectedTargetPath);
+
+        bool exactLocationMatch = !string.IsNullOrWhiteSpace(entryAssemblyPath)
+            && PathsEqual(entryAssemblyPath, expectedTargetPath);
+
+        bool exactArg0FallbackMatch = string.IsNullOrWhiteSpace(entryAssemblyPath)
+            && !string.IsNullOrWhiteSpace(expectedAssemblyName)
+            && string.Equals(entryName, expectedAssemblyName, StringComparison.OrdinalIgnoreCase)
+            && PathsEqual(AppContext.BaseDirectory, expectedTargetDir)
+            && (PathsEqual(arg0, expectedTargetPath)
+                || string.Equals(arg0Name, expectedAssemblyName, StringComparison.OrdinalIgnoreCase));
+
+        if (!exactLocationMatch && !exactArg0FallbackMatch)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(entryAssemblyPath) && !string.IsNullOrWhiteSpace(arg0))
+        {
+            entryAssemblyPath = arg0;
+        }
+
+        hostIdentity = !string.IsNullOrWhiteSpace(entryName)
+            ? entryName
+            : expectedAssemblyName;
+
+        return !string.IsNullOrWhiteSpace(hostIdentity);
+    }
+
+    private static bool IsTestHostProcess(
+        out string hostIdentity,
+        out string entryName,
+        out string entryAssemblyPath,
+        out string processPath,
+        out string targetMode)
     {
         processPath = Environment.ProcessPath ?? string.Empty;
         string processName = SafeGetFileNameWithoutExtension(processPath);
-        entryName = Assembly.GetEntryAssembly()?.GetName().Name ?? string.Empty;
+        Assembly? entryAssembly = Assembly.GetEntryAssembly();
+        entryName = entryAssembly?.GetName().Name ?? string.Empty;
+        entryAssemblyPath = entryAssembly?.Location ?? string.Empty;
         string friendlyName = AppDomain.CurrentDomain.FriendlyName ?? string.Empty;
+        targetMode = "testhost";
 
         string[] cmdArgs = Environment.GetCommandLineArgs();
         string arg0Name = cmdArgs.Length > 0 ? SafeGetFileNameWithoutExtension(cmdArgs[0]) : string.Empty;
@@ -225,8 +325,10 @@ internal class StartupHook
     private static void TryWriteMarker(
         string? markerPath,
         string status,
+        string targetMode,
         string hostIdentity,
         string entryName,
+        string entryAssemblyPath,
         string processPath,
         string requestedCulture,
         string currentCulture,
@@ -252,9 +354,11 @@ internal class StartupHook
             StringBuilder sb = new();
             sb.Append("status=").AppendLine(SanitizeLineValue(status));
             sb.Append("isTestHost=true").AppendLine();
+            sb.Append("targetMode=").AppendLine(SanitizeLineValue(targetMode));
             sb.Append("pid=").AppendLine(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
             sb.Append("host=").AppendLine(SanitizeLineValue(hostIdentity));
             sb.Append("entryAssembly=").AppendLine(SanitizeLineValue(entryName));
+            sb.Append("entryAssemblyPath=").AppendLine(SanitizeLineValue(entryAssemblyPath));
             sb.Append("processPath=").AppendLine(SanitizeLineValue(processPath));
             sb.Append("baseDirectory=").AppendLine(SanitizeLineValue(AppContext.BaseDirectory));
             sb.Append("runtime=").AppendLine(SanitizeLineValue(RuntimeInformation.FrameworkDescription));

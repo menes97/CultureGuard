@@ -16,7 +16,9 @@ public sealed record StartupHookMarkerData(
     string CurrentUICulture,
     string DefaultThreadCurrentCulture,
     string DefaultThreadCurrentUICulture,
-    string? Error);
+    string? Error,
+    string TargetMode = "",
+    string EntryAssemblyPath = "");
 
 public static class StartupHookSupport
 {
@@ -25,6 +27,8 @@ public static class StartupHookSupport
     public const string CultureEnvVar = "CULTUREGUARD_CULTURE";
     public const string MarkerFileEnvVar = "CULTUREGUARD_HOOK_MARKER_FILE";
     public const string TargetDirEnvVar = "CULTUREGUARD_HOOK_TARGET_DIR";
+    public const string TargetAssemblyEnvVar = "CULTUREGUARD_HOOK_TARGET_ASSEMBLY";
+    public const string TestingPlatformTelemetryOptOutEnvVar = "TESTINGPLATFORM_TELEMETRY_OPTOUT";
 
     public static string ResolveHookAssemblyPath(string? baseDirectory = null, CliLanguage language = CliLanguage.En)
     {
@@ -57,23 +61,35 @@ public static class StartupHookSupport
         string culture,
         string markerFilePath,
         string targetAssemblyDirectory,
-        Func<string, string?>? getEnvironmentVariable = null)
+        Func<string, string?>? getEnvironmentVariable = null,
+        string? targetAssemblyPath = null)
     {
         getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
         string mergedHooks = MergeStartupHooks(getEnvironmentVariable(DotNetStartupHooksEnvVar), hookAssemblyPath);
+        string? fullTargetAssemblyPath = string.IsNullOrWhiteSpace(targetAssemblyPath)
+            ? null
+            : Path.GetFullPath(targetAssemblyPath);
 
-        return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        Dictionary<string, string?> env = new(StringComparer.OrdinalIgnoreCase)
         {
-            // VSTest can reset DefaultThreadCurrentUICulture after the startup hook
-            // if it inherits the SDK's UI language from the invoking shell.
+            // VSTest and MTP can reset DefaultThreadCurrentUICulture after the startup hook
+            // if they inherit the SDK's UI language from the invoking shell.
             ["DOTNET_CLI_UI_LANGUAGE"] = culture == "invariant" ? null : culture,
             ["VSLANG"] = null,
             ["PreferredUILang"] = null,
             [DotNetStartupHooksEnvVar] = mergedHooks,
             [CultureEnvVar] = culture,
             [MarkerFileEnvVar] = markerFilePath,
-            [TargetDirEnvVar] = targetAssemblyDirectory
+            [TargetDirEnvVar] = targetAssemblyDirectory,
+            [TargetAssemblyEnvVar] = fullTargetAssemblyPath
         };
+
+        if (fullTargetAssemblyPath is not null)
+        {
+            env[TestingPlatformTelemetryOptOutEnvVar] = "1";
+        }
+
+        return env;
     }
 
     internal static string MergeStartupHooks(string? existingHooks, string hookAssemblyPath)
@@ -104,13 +120,18 @@ public static class StartupHookSupport
         string markerFilePath,
         string expectedCulture,
         string processDiagnostics,
-        CliLanguage language = CliLanguage.En)
+        CliLanguage language = CliLanguage.En,
+        string? expectedTargetAssemblyPath = null)
     {
         if (!File.Exists(markerFilePath))
         {
+            string missingMessage = string.IsNullOrWhiteSpace(expectedTargetAssemblyPath)
+                ? CliMessages.StartupHookMarkerMissing(language, expectedCulture)
+                : CliMessages.StartupHookTargetProcessMarkerMissing(language, expectedCulture, Path.GetFileName(expectedTargetAssemblyPath));
+
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                CliMessages.StartupHookMarkerMissing(language, expectedCulture),
+                missingMessage,
                 processDiagnostics);
         }
 
@@ -129,7 +150,7 @@ public static class StartupHookSupport
         }
 
         StartupHookMarkerData marker = ParseMarkerContent(content);
-        ValidateMarker(marker, expectedCulture, processDiagnostics, language);
+        ValidateMarker(marker, expectedCulture, processDiagnostics, language, expectedTargetAssemblyPath);
         return marker;
     }
 
@@ -162,15 +183,22 @@ public static class StartupHookSupport
             CurrentUICulture: map.GetValueOrDefault("currentUICulture", string.Empty),
             DefaultThreadCurrentCulture: map.GetValueOrDefault("defaultThreadCurrentCulture", string.Empty),
             DefaultThreadCurrentUICulture: map.GetValueOrDefault("defaultThreadCurrentUICulture", string.Empty),
-            Error: map.TryGetValue("error", out string? err) && !string.IsNullOrWhiteSpace(err) ? err : null);
+            Error: map.TryGetValue("error", out string? err) && !string.IsNullOrWhiteSpace(err) ? err : null,
+            TargetMode: map.GetValueOrDefault("targetMode", string.Empty),
+            EntryAssemblyPath: map.GetValueOrDefault("entryAssemblyPath", string.Empty));
     }
 
     internal static void ValidateMarker(
         StartupHookMarkerData marker,
         string expectedCulture,
         string processDiagnostics,
-        CliLanguage language = CliLanguage.En)
+        CliLanguage language = CliLanguage.En,
+        string? expectedTargetAssemblyPath = null)
     {
+        bool scopedExactTarget = !string.IsNullOrWhiteSpace(expectedTargetAssemblyPath);
+        string? expectedFullTargetPath = scopedExactTarget ? Path.GetFullPath(expectedTargetAssemblyPath!) : null;
+        string? expectedTargetFileName = scopedExactTarget ? Path.GetFileName(expectedFullTargetPath!) : null;
+
         if (!string.Equals(marker.Status, "ok", StringComparison.OrdinalIgnoreCase))
         {
             bool cultureError = !string.IsNullOrWhiteSpace(marker.Error)
@@ -178,18 +206,54 @@ public static class StartupHookSupport
                     || marker.Error.Contains("CultureMismatch", StringComparison.OrdinalIgnoreCase)
                     || marker.Error.Contains("culture", StringComparison.OrdinalIgnoreCase));
 
+            string errorMessage = scopedExactTarget
+                ? CliMessages.StartupHookTargetProcessReportedError(language, expectedCulture, expectedTargetFileName!, marker.Error)
+                : CliMessages.StartupHookReportedError(language, expectedCulture, marker.Error);
+
             throw new CultureGuardException(
                 cultureError ? CultureGuardErrorCode.UnapplicableCulture : CultureGuardErrorCode.RunnerError,
-                CliMessages.StartupHookReportedError(language, expectedCulture, marker.Error),
+                errorMessage,
                 processDiagnostics);
         }
 
         if (!marker.IsTestHost || string.IsNullOrWhiteSpace(marker.Host) || IsNonTestHost(marker.Host) || IsNonTestHost(marker.EntryAssembly))
         {
+            string hostMessage = scopedExactTarget
+                ? CliMessages.StartupHookWrongTargetProcess(language, expectedFullTargetPath!, marker.EntryAssembly, marker.EntryAssemblyPath)
+                : CliMessages.StartupHookNonTestHost(language, marker.Host, marker.EntryAssembly);
+
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
-                CliMessages.StartupHookNonTestHost(language, marker.Host, marker.EntryAssembly),
+                hostMessage,
                 processDiagnostics);
+        }
+
+        if (scopedExactTarget)
+        {
+            if (!string.IsNullOrWhiteSpace(marker.TargetMode)
+                && !string.Equals(marker.TargetMode, "exact-assembly", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new CultureGuardException(
+                    CultureGuardErrorCode.RunnerError,
+                    CliMessages.StartupHookWrongTargetProcess(language, expectedFullTargetPath!, marker.EntryAssembly, marker.EntryAssemblyPath),
+                    processDiagnostics);
+            }
+
+            string expectedAssemblyName = Path.GetFileNameWithoutExtension(expectedFullTargetPath!);
+            string? expectedTargetDir = Path.GetDirectoryName(expectedFullTargetPath!);
+
+            bool entryNameMatches = string.Equals(marker.EntryAssembly, expectedAssemblyName, StringComparison.OrdinalIgnoreCase);
+            bool pathMatches = !string.IsNullOrWhiteSpace(marker.EntryAssemblyPath)
+                ? PathsEqual(marker.EntryAssemblyPath, expectedFullTargetPath)
+                : PathsEqual(marker.BaseDirectory, expectedTargetDir);
+
+            if (!entryNameMatches || !pathMatches)
+            {
+                throw new CultureGuardException(
+                    CultureGuardErrorCode.RunnerError,
+                    CliMessages.StartupHookWrongTargetProcess(language, expectedFullTargetPath!, marker.EntryAssembly, marker.EntryAssemblyPath),
+                    processDiagnostics);
+            }
         }
 
         string expectedName = string.Equals(expectedCulture, "invariant", StringComparison.OrdinalIgnoreCase)
@@ -203,17 +267,51 @@ public static class StartupHookSupport
 
         if (!matchesAll)
         {
-            throw new CultureGuardException(
-                CultureGuardErrorCode.UnapplicableCulture,
-                CliMessages.StartupHookCultureMismatch(
+            string mismatchMessage = scopedExactTarget
+                ? CliMessages.StartupHookTargetProcessCultureMismatch(
+                    language,
+                    expectedCulture,
+                    expectedTargetFileName!,
+                    expectedName,
+                    marker.CurrentCulture,
+                    marker.CurrentUICulture,
+                    marker.DefaultThreadCurrentCulture,
+                    marker.DefaultThreadCurrentUICulture)
+                : CliMessages.StartupHookCultureMismatch(
                     language,
                     expectedCulture,
                     expectedName,
                     marker.CurrentCulture,
                     marker.CurrentUICulture,
                     marker.DefaultThreadCurrentCulture,
-                    marker.DefaultThreadCurrentUICulture),
+                    marker.DefaultThreadCurrentUICulture);
+
+            throw new CultureGuardException(
+                CultureGuardErrorCode.UnapplicableCulture,
+                mismatchMessage,
                 processDiagnostics);
+        }
+    }
+
+    private static bool PathsEqual(string? left, string? right)
+    {
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+        {
+            return false;
+        }
+
+        try
+        {
+            string normalizedLeft = Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string normalizedRight = Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            StringComparison comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return string.Equals(normalizedLeft, normalizedRight, comparison);
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -227,6 +325,7 @@ public static class StartupHookSupport
         return string.Equals(name, "vstest.console", StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, "dotnet", StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, "datacollector", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, "msbuild", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(name, "msbuild", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "CultureGuard", StringComparison.OrdinalIgnoreCase);
     }
 }

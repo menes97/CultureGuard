@@ -85,6 +85,7 @@ public sealed class ProjectInspector
             "-getProperty:UsingMicrosoftNETSdk",
             "-getProperty:AssemblyName",
             "-getItem:PackageReference",
+            "-getItem:GlobalPackageReference",
             $"-p:Configuration={options.Configuration}"
         ];
 
@@ -104,10 +105,25 @@ public sealed class ProjectInspector
 
         if (result.ExitCode != 0)
         {
+            string combined = CombineOutput(result.StandardOutput, result.StandardError);
+            if (SdkResolutionDiagnostics.TryFormatFriendlyError(
+                projectPath,
+                result.ExitCode,
+                combined,
+                language,
+                out string sdkMessage,
+                out string sdkDetails))
+            {
+                throw new CultureGuardException(
+                    CultureGuardErrorCode.RunnerError,
+                    sdkMessage,
+                    sdkDetails);
+            }
+
             throw new CultureGuardException(
                 CultureGuardErrorCode.RunnerError,
                 CliMessages.MsBuildEvaluationFailed(language, result.ExitCode, projectPath),
-                CombineOutput(result.StandardOutput, result.StandardError));
+                combined);
         }
 
         MsBuildEvaluationResult evaluation = ParseMsBuildEvaluationJson(result.StandardOutput, language);
@@ -188,9 +204,43 @@ public sealed class ProjectInspector
             || packageReferences.Contains("xunit.v3.mtp-v1")
             || packageReferences.Contains("xunit.v3.mtp-v2");
 
+        bool hasTUnit = packageReferences.Contains("TUnit")
+            || packageReferences.Contains("TUnit.Engine");
+
+        string outputType = props.GetValueOrDefault("OutputType", string.Empty).Trim();
+        bool isExe = string.Equals(outputType, "Exe", StringComparison.OrdinalIgnoreCase);
+
+        bool enableMsTestRunner = IsTrue(props, "EnableMSTestRunner");
+        bool enableNUnitRunner = IsTrue(props, "EnableNUnitRunner");
+
+        // Native TUnit Microsoft.Testing.Platform runner (net8.0+, OutputType=Exe).
+        if (hasTUnit && !hasXunitV3 && !enableMsTestRunner && !enableNUnitRunner)
+        {
+            if (!isExe)
+            {
+                throw new CultureGuardException(
+                    CultureGuardErrorCode.UnsupportedRunner,
+                    CliMessages.TUnitNotExecutable(language, outputType),
+                    CliMessages.TUnitNotExecutableDetails(language));
+            }
+
+            string tfIdentifier = props.GetValueOrDefault("TargetFrameworkIdentifier", string.Empty).Trim();
+            string tfVersion = props.GetValueOrDefault("TargetFrameworkVersion", string.Empty).Trim();
+
+            if (!IsSupportedVsTestTargetFramework(targetFramework, tfIdentifier, tfVersion))
+            {
+                throw new CultureGuardException(
+                    CultureGuardErrorCode.UnsupportedRunner,
+                    CliMessages.TUnitUnsupportedTargetFramework(language, targetFramework),
+                    CliMessages.TUnitUnsupportedTargetFrameworkDetails(language));
+            }
+
+            return (TestRunnerKind.MicrosoftTestingPlatform, TestFrameworkKind.TUnit, true);
+        }
+
         bool usesMtp = IsTrue(props, "UseMicrosoftTestingPlatformRunner")
-            || IsTrue(props, "EnableMSTestRunner")
-            || IsTrue(props, "EnableNUnitRunner")
+            || enableMsTestRunner
+            || enableNUnitRunner
             // xunit.v3 sets IsTestingPlatformApplication even for its standalone CLI.
             || (IsTrue(props, "IsTestingPlatformApplication") && !hasXunitV3);
 
@@ -200,9 +250,6 @@ public sealed class ProjectInspector
                 CultureGuardErrorCode.UnsupportedRunner,
                 CliMessages.MtpRunnerUnsupported(language));
         }
-
-        string outputType = props.GetValueOrDefault("OutputType", string.Empty).Trim();
-        bool isExe = string.Equals(outputType, "Exe", StringComparison.OrdinalIgnoreCase);
 
         bool hasXunitV2 = !hasXunitV3 && (packageReferences.Contains("xunit") || packageReferences.Contains("xunit.core"));
         bool hasNUnit = packageReferences.Contains("NUnit") || packageReferences.Contains("NUnit3TestAdapter");
@@ -382,10 +429,25 @@ public sealed class ProjectInspector
 
         if (result.ExitCode != 0)
         {
+            string combined = CombineOutput(result.StandardOutput, result.StandardError);
+            if (SdkResolutionDiagnostics.TryFormatFriendlyError(
+                metadata.ProjectPath,
+                result.ExitCode,
+                combined,
+                language,
+                out string sdkMessage,
+                out string sdkDetails))
+            {
+                throw new CultureGuardException(
+                    CultureGuardErrorCode.BuildFailed,
+                    sdkMessage,
+                    sdkDetails);
+            }
+
             throw new CultureGuardException(
                 CultureGuardErrorCode.BuildFailed,
                 CliMessages.BuildFailed(language, result.ExitCode, metadata.ProjectPath),
-                CombineOutput(result.StandardOutput, result.StandardError));
+                combined);
         }
 
         if (!File.Exists(metadata.TargetPath))
@@ -434,22 +496,10 @@ public sealed class ProjectInspector
             bool hasItems = doc.RootElement.TryGetProperty("Items", out JsonElement itemsElement)
                 && itemsElement.ValueKind == JsonValueKind.Object;
 
-            if (hasItems
-                && itemsElement.TryGetProperty("PackageReference", out JsonElement pkgArray)
-                && pkgArray.ValueKind == JsonValueKind.Array)
+            if (hasItems)
             {
-                foreach (JsonElement item in pkgArray.EnumerateArray())
-                {
-                    if (item.ValueKind == JsonValueKind.Object
-                        && item.TryGetProperty("Identity", out JsonElement identityEl))
-                    {
-                        string? identity = identityEl.GetString()?.Trim();
-                        if (!string.IsNullOrWhiteSpace(identity))
-                        {
-                            packages.Add(identity);
-                        }
-                    }
-                }
+                ReadItemIdentities(itemsElement, "PackageReference", packages);
+                ReadItemIdentities(itemsElement, "GlobalPackageReference", packages);
             }
 
             return new MsBuildEvaluationResult(dict, packages, hasItems);
@@ -461,6 +511,28 @@ public sealed class ProjectInspector
                 CliMessages.MsBuildJsonInvalid(language),
                 ex.Message,
                 ex);
+        }
+    }
+
+    private static void ReadItemIdentities(JsonElement itemsElement, string itemGroupName, HashSet<string> destination)
+    {
+        if (!itemsElement.TryGetProperty(itemGroupName, out JsonElement itemArray)
+            || itemArray.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        foreach (JsonElement item in itemArray.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.Object
+                && item.TryGetProperty("Identity", out JsonElement identityEl))
+            {
+                string? identity = identityEl.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(identity))
+                {
+                    destination.Add(identity);
+                }
+            }
         }
     }
 

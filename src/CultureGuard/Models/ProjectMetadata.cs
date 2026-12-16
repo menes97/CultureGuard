@@ -6,7 +6,8 @@ namespace CultureGuard.Models;
 public enum TestRunnerKind
 {
     XunitV3Cli,
-    VsTest
+    VsTest,
+    MicrosoftTestingPlatform
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -16,7 +17,8 @@ public enum TestFrameworkKind
     XunitV2,
     NUnit,
     MSTest,
-    VsTestGeneric
+    VsTestGeneric,
+    TUnit
 }
 
 public sealed record ProjectMetadata(

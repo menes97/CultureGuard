@@ -33,16 +33,16 @@ The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c
 
 **Thai calendar check.** `0.4.0-preview.1` adds `th-TH` to the default cultures. With the standard Thai Buddhist calendar, `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` produces `2559-01-01`. A test that expects a Gregorian date can reveal a missing format provider.
 
-Both the published `0.4.0-preview.1` package and the `v0.4.0-preview.1` GitHub Action default to five cultures: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Pass `--cultures` to run a custom list. An explicit list replaces the defaults.
+Both the published `0.5.0-preview.1` package and the `v0.5.0-preview.1` GitHub Action default to five cultures: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Pass `--cultures` to run a custom list. An explicit list replaces the defaults.
 
-With the .NET 10 SDK installed, get [CultureGuard 0.4.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.4.0-preview.1) and run it against a test project you trust.
+With the .NET 10 SDK installed, get [CultureGuard 0.5.0-preview.1 from NuGet](https://www.nuget.org/packages/CultureGuard/0.5.0-preview.1) and run it against a test project you trust.
 
 ```sh
-dotnet tool install --global CultureGuard --version 0.4.0-preview.1
+dotnet tool install --global CultureGuard --version 0.5.0-preview.1
 cultureguard path/to/MyApp.Tests.csproj
 ```
 
-For a one-off run, use `dnx CultureGuard@0.4.0-preview.1 path/to/MyApp.Tests.csproj`.
+For a one-off run, use `dnx CultureGuard@0.5.0-preview.1 path/to/MyApp.Tests.csproj`.
 
 For a project-specific install, replace `--global` with `--tool-path ./tools` and run `./tools/cultureguard`.
 
@@ -65,14 +65,15 @@ The first command that runs tests should exit **0**. The second intentionally ex
 dotnet run --project src/CultureGuard -- ../MyApp.Tests/MyApp.Tests.csproj -f net8.0 --json cultureguard.json
 ```
 
-You need the SDK required by the project and the matching runtime. Use one SDK-style test project at a time. Pass `-f` for multi-target projects. By default it runs `en-US,tr-TR,de-DE,ar-SA,th-TH`. Pass `--cultures` to replace the defaults with a custom list.
+You need the SDK required by the project (including any version pinned in `global.json`) and the matching runtime. Use one SDK-style test project at a time. Pass `-f` for multi-target projects. By default it runs `en-US,tr-TR,de-DE,ar-SA,th-TH`. Pass `--cultures` to replace the defaults with a custom list.
 
 | Runner | How it works |
 |---|---|
 | xUnit v3 executable | Uses the native runner's `-culture` and XML output |
 | xUnit v2, NUnit, MSTest | Uses classic VSTest, the project's adapter, a .NET startup hook in testhost and TRX results |
+| TUnit executable *(`0.5.0-preview.1`, experimental)* | Runs the built executable with `--report-trx` and the .NET startup hook |
 
-The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [adapter checks](https://github.com/menes97/CultureGuard/blob/main/eng/check-adapters.py) read both culture names **inside the test method** on .NET 8 and 10. Microsoft.Testing.Platform projects are outside this preview. Test code can override culture after startup.
+The VSTest path requires Microsoft.NET.Test.Sdk and a compatible adapter. The [adapter checks](https://github.com/menes97/CultureGuard/blob/main/eng/check-adapters.py) read both culture names **inside the test method** on .NET 8 and 10. Microsoft.Testing.Platform support is experimental and limited to TUnit executables with `--report-trx`. Test code can override culture after startup.
 
 | Option | Effect |
 |---|---|
@@ -100,7 +101,7 @@ steps:
         8.0.x
         10.0.x
   - id: cultureguard
-    uses: menes97/CultureGuard@v0.4.0-preview.1
+    uses: menes97/CultureGuard@v0.5.0-preview.1
     with:
       project: tests/MyApp.Tests/MyApp.Tests.csproj
       framework: net8.0
@@ -133,7 +134,13 @@ These are proposed fixes. The links show their current review status.
 
 ## Local NuGet package and testing
 
-`CultureGuard` `0.4.0-preview.1` is packaged as a local .NET tool with no external NuGet dependencies:
+Changes in `0.5.0-preview.1`
+
+- **Experimental TUnit MTP support:** runs TUnit Microsoft.Testing.Platform executable projects with `--report-trx` via the .NET startup hook (not general Microsoft.Testing.Platform support).
+- **Missing SDK guidance:** reports clearer guidance when a repository's `global.json` or project requires an uninstalled .NET SDK.
+- **MSTest matching improvement:** prefers per-culture unique raw test ID and display name matches so comma-separated integer rows such as `(3,8)` are not normalized as localized decimals into ambiguous matches.
+
+Build, test and pack `CultureGuard` `0.5.0-preview.1` locally as a .NET tool with no external NuGet dependencies:
 
 ```sh
 dotnet build CultureGuard.sln
@@ -144,7 +151,7 @@ dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
 Install from the local feed into an isolated tool directory:
 
 ```sh
-dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.4.0-preview.1
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.5.0-preview.1
 ./artifacts/tools/cultureguard --version
 ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe
 ```
@@ -153,7 +160,7 @@ Or install into a repository-local tool manifest (`dotnet-tools.json`):
 
 ```sh
 dotnet new tool-manifest
-dotnet tool install CultureGuard --local --source artifacts/feed --version 0.4.0-preview.1
+dotnet tool install CultureGuard --local --source artifacts/feed --version 0.5.0-preview.1
 dotnet tool run cultureguard -- samples/CultureGuard.CultureProbe
 ```
 

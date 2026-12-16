@@ -325,6 +325,14 @@ public static class XunitXmlParser
             {
                 actual = trimmed["But was:".Length..].Trim();
             }
+            else if (actual is null && trimmed.StartsWith("Received:", StringComparison.OrdinalIgnoreCase))
+            {
+                actual = trimmed["Received:".Length..].Trim();
+            }
+            else if (actual is null && trimmed.StartsWith("But found:", StringComparison.OrdinalIgnoreCase))
+            {
+                actual = trimmed["But found:".Length..].Trim();
+            }
             else if (expected is null && actual is null && TryExtractInlineMsTestExpectedActual(trimmed, out string? msExpected, out string? msActual))
             {
                 expected = msExpected;
