@@ -28,6 +28,9 @@ The [merged fix](https://github.com/Humanizr/Humanizer/commit/0f2420becbd59ea41c
 - [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) made a daylight saving time test parse its fixed timestamp with the invariant culture.
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) made tests independent of localized diagnostic text and negative signs.
 - [iCal.NET #1054](https://github.com/ical-org/ical.net/pull/1054) formatted interpolated iCalendar dates in a recurrence test fixture with `FormattableString.Invariant` so they stay Gregorian under `th-TH` and `ar-SA`.
+- [libphonenumber-csharp #557](https://github.com/twcclegg/libphonenumber-csharp/pull/557) switched `MetadataFilter` field identifier sets and maps to ordinal comparison so malformed input with an extra parenthesis is rejected under `th-TH`.
+- [Serilog #2367](https://github.com/serilog/serilog/pull/2367) by maintainer `nblumhardt` addressed our reports ([#2363](https://github.com/serilog/serilog/issues/2363), [#2364](https://github.com/serilog/serilog/issues/2364), [#2366](https://github.com/serilog/serilog/issues/2366)) covering `DateOnly` formatting and casing.
+- [Handlebars.Net #713](https://github.com/Handlebars-Net/Handlebars.Net/pull/713) landed the same Turkish casing test fix separately (our PR [#712](https://github.com/Handlebars-Net/Handlebars.Net/pull/712) was closed unmerged).
 
 ## Install the preview
 

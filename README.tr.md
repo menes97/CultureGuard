@@ -13,6 +13,9 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 - [Cronos #103](https://github.com/HangfireIO/Cronos/pull/103) bir yaz saati testindeki sabit tarih ve saati kültürden bağımsız olarak ayrıştırıyor.
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) testlerin yerel hata metinlerine ve eksi işaretine bağımlılığını giderdi.
 - [iCal.NET #1054](https://github.com/ical-org/ical.net/pull/1054) bir tekrarlayan etkinlik testindeki iCalendar tarih enterpolasyonunu `FormattableString.Invariant` ile sararak test verisinin `th-TH` ve `ar-SA` altında Miladi kalmasını sağladı.
+- [libphonenumber-csharp #557](https://github.com/twcclegg/libphonenumber-csharp/pull/557) `MetadataFilter` alan tanımlayıcı küme ve eşlemelerini sıralı karşılaştırmaya geçirerek `th-TH` altında fazladan parantez içeren hatalı girdilerin reddedilmesini sağladı.
+- [Serilog #2367](https://github.com/serilog/serilog/pull/2367) ile bakımcı `nblumhardt`, `DateOnly` biçimlendirmesi ve harf büyüklüğü dönüşümüyle ilgili bildirimlerimizi ([#2363](https://github.com/serilog/serilog/issues/2363), [#2364](https://github.com/serilog/serilog/issues/2364), [#2366](https://github.com/serilog/serilog/issues/2366)) giderdi.
+- [Handlebars.Net #713](https://github.com/Handlebars-Net/Handlebars.Net/pull/713) aynı Türkçe harf büyüklüğü test düzeltmesini ayrı bir PR olarak birleştirdi (bizim PR [#712](https://github.com/Handlebars-Net/Handlebars.Net/pull/712) birleştirilmeden kapatıldı).
 
 ## Ön sürümü kurun
 
