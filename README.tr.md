@@ -14,6 +14,11 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 - [DynamicExpresso #384](https://github.com/dynamicexpresso/DynamicExpresso/pull/384) testlerin yerel hata metinlerine ve eksi işaretine bağımlılığını giderdi.
 - [iCal.NET #1054](https://github.com/ical-org/ical.net/pull/1054) bir tekrarlayan etkinlik testindeki iCalendar tarih enterpolasyonunu `FormattableString.Invariant` ile sararak test verisinin `th-TH` ve `ar-SA` altında Miladi kalmasını sağladı.
 - [libphonenumber-csharp #557](https://github.com/twcclegg/libphonenumber-csharp/pull/557) `MetadataFilter` alan tanımlayıcı küme ve eşlemelerini sıralı karşılaştırmaya geçirerek `th-TH` altında fazladan parantez içeren hatalı girdilerin reddedilmesini sağladı.
+- [NCalc #671](https://github.com/ncalc/ncalc/pull/671) (ürün kodu düzeltmesi) `th-TH` altında kaçışlı meta karakterler içeren `LIKE` ifadelerindeki hatayı düzeltti.
+- [NCalc #672](https://github.com/ncalc/ncalc/pull/672) (test düzeltmesi) harf büyüklüğü ve Miladi tarih testlerini kültürden bağımsız hale getirdi.
+- [IbanNet #469](https://github.com/skwasjer/IbanNet/pull/469) (test düzeltmesi) yerelleştirilmiş istisna mesajı doğrulamalarını düzeltti.
+- [RulesEngine #794](https://github.com/microsoft/RulesEngine/pull/794) (test düzeltmesi) test fixture'larındaki kültür bağımlılıklarını giderdi.
+- [Markdig #1006](https://github.com/xoofx/markdig/pull/1006) (test düzeltmesi) `ar-SA` altında iki kaynak konumu snapshot testini düzeltti.
 - [Serilog #2367](https://github.com/serilog/serilog/pull/2367) ile bakımcı `nblumhardt`, `DateOnly` biçimlendirmesi ve harf büyüklüğü dönüşümüyle ilgili bildirimlerimizi ([#2363](https://github.com/serilog/serilog/issues/2363), [#2364](https://github.com/serilog/serilog/issues/2364), [#2366](https://github.com/serilog/serilog/issues/2366)) giderdi.
 - [Handlebars.Net #713](https://github.com/Handlebars-Net/Handlebars.Net/pull/713) aynı Türkçe harf büyüklüğü test düzeltmesini ayrı bir PR olarak birleştirdi (bizim PR [#712](https://github.com/Handlebars-Net/Handlebars.Net/pull/712) birleştirilmeden kapatıldı).
 
