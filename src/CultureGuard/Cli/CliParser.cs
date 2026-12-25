@@ -4,7 +4,7 @@ namespace CultureGuard.Cli;
 
 public static class CliParser
 {
-    public const string ToolVersion = "0.5.0-preview.1";
+    public const string ToolVersion = "0.6.0-preview.1";
 
     public static CliOptions Parse(string[] args)
     {

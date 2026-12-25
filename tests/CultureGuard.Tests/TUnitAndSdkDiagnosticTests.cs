@@ -658,12 +658,12 @@ public sealed class TUnitAndSdkDiagnosticTests
     [Fact]
     public void VersionAndHelp_Reflect050Preview1AndTUnitSupport()
     {
-        Assert.Equal("0.5.0-preview.1", CliParser.ToolVersion);
+        Assert.Equal("0.6.0-preview.1", CliParser.ToolVersion);
 
         string root = FindCultureGuardRoot();
         string csprojPath = Path.Combine(root, "src", "CultureGuard", "CultureGuard.csproj");
         XDocument doc = XDocument.Load(csprojPath);
-        Assert.Equal("0.5.0-preview.1", doc.Descendants("Version").FirstOrDefault()?.Value.Trim());
+        Assert.Equal("0.6.0-preview.1", doc.Descendants("Version").FirstOrDefault()?.Value.Trim());
 
         foreach (CliLanguage lang in new[] { CliLanguage.En, CliLanguage.Tr })
         {

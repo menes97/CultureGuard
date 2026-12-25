@@ -49,7 +49,7 @@ public sealed class LocalizationAndPackagingTests
         int verExit = await Program.RunAsync(["--version"], versionOut, versionErr, runner, TestContext.Current.CancellationToken);
         Assert.Equal(0, verExit);
         Assert.Equal($"CultureGuard {CliParser.ToolVersion}", versionOut.ToString().Trim());
-        Assert.Equal("0.5.0-preview.1", CliParser.ToolVersion);
+        Assert.Equal("0.6.0-preview.1", CliParser.ToolVersion);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class LocalizationAndPackagingTests
         Assert.Equal("true", Prop("PackAsTool"));
         Assert.Equal("cultureguard", Prop("ToolCommandName"));
         Assert.Equal("CultureGuard", Prop("PackageId"));
-        Assert.Equal("0.5.0-preview.1", Prop("Version"));
+        Assert.Equal("0.6.0-preview.1", Prop("Version"));
         Assert.Equal(CliParser.ToolVersion, Prop("Version"));
         Assert.Equal("MIT", Prop("PackageLicenseExpression"));
         Assert.Equal("README.md", Prop("PackageReadmeFile"));
