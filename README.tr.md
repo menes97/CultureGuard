@@ -83,7 +83,9 @@ dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/
 
 ## GitHub Action
 
-Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/main/action.yml) bileşik GitHub Action'ı, herkese açık bir NuGet paketine ihtiyaç duymadan `github.action_path` içinden aracı derleyip Windows ve Linux üzerinde `pwsh` ile çalıştırır:
+Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/main/action.yml) bileşik GitHub Action'ı, herkese açık bir NuGet paketine ihtiyaç duymadan `github.action_path` içinden aracı derleyip Windows ve Linux üzerinde `pwsh` ile çalıştırır.
+
+### Yayımlanan `v0.5.0-preview.1`
 
 ```yaml
 - id: cultureguard
@@ -93,6 +95,29 @@ Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/mai
     framework: net8.0
 ```
 
-Varsayılan olarak beş kültür (`en-US,tr-TR,de-DE,ar-SA,th-TH`) çalışır. `cultures` girdisi isteğe bağlıdır ve verildiğinde varsayılanların yerini alır. `outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
+Varsayılan olarak beş kültür (`en-US,tr-TR,de-DE,ar-SA,th-TH`) çalışır. `cultures` girdisi isteğe bağlıdır ve verildiğinde varsayılanların yerini alır. `v0.5.0-preview.1` sürümünde `outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
+
+### 0.6 geliştirme sürümü
+
+Bu iki özellik henüz yayımlanmadı.
+
+- **İş özeti** GitHub Actions ekranında sonucu, kültüre bağlı ilk 20 testi ve her liste için en fazla 32 kültürü gösterir. Ayrıntılar JSON raporundadır. Test adları ve girdiler tek satırlık kod olarak gösterilir.
+- **`culture-specific-failures`** rapordaki `summary.cultureDependent` sayısını verir. Geçerli rapor yoksa da `0` döner. Başarıyı belirlerken adım sonucuna bakın. Çıkış kodları ve `report` çıktısı korunur.
+
+Değişiklikler `main` dalına geldiğinde aşağıdaki örneği veya ilgili commit SHA’sını kullanabilirsiniz.
+
+```yaml
+- id: cultureguard
+  uses: menes97/CultureGuard@main
+  with:
+    project: tests/MyApp.Tests/MyApp.Tests.csproj
+    framework: net8.0
+- if: always()
+  shell: pwsh
+  run: |
+    Write-Output "Kültüre bağlı hata sayısı: $env:COUNT"
+  env:
+    COUNT: ${{ steps.cultureguard.outputs.culture-specific-failures }}
+```
 
 [İngilizce kılavuz ve örnekler](https://github.com/menes97/CultureGuard/blob/main/README.md) · [MIT lisansı](https://github.com/menes97/CultureGuard/blob/main/LICENSE)

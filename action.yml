@@ -16,6 +16,9 @@ outputs:
   report:
     description: 'Path to the generated CultureGuard JSON report file (empty if the run failed before producing a report).'
     value: ${{ steps.run.outputs.report }}
+  culture-specific-failures:
+    description: 'Number of culture-specific test failures (summary.cultureDependent from the JSON report, or 0 if no valid report was produced).'
+    value: ${{ steps.run.outputs.culture-specific-failures }}
 runs:
   using: 'composite'
   steps:
@@ -31,32 +34,45 @@ runs:
         $ErrorActionPreference = 'Stop'
         $PSNativeCommandUseErrorActionPreference = $false
 
-        function Write-ReportOutput {
-            param([string]$PathValue)
+        function Write-ActionOutput {
+            param(
+                [string]$Name,
+                [AllowEmptyString()]
+                [string]$Value
+            )
             if ([string]::IsNullOrWhiteSpace($env:GITHUB_OUTPUT)) {
                 return
             }
-            $delimiter = "CG_REPORT_EOF_$([Guid]::NewGuid().ToString('N'))"
-            $payload = "report<<$delimiter`n$PathValue`n$delimiter`n"
+            $delimiter = "CG_OUT_EOF_$([Guid]::NewGuid().ToString('N'))"
+            $payload = "$Name<<$delimiter`n$Value`n$delimiter`n"
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $payload, [System.Text.UTF8Encoding]::new($false))
         }
 
-        if ([string]::IsNullOrWhiteSpace($env:CG_PROJECT)) {
-            [Console]::Error.WriteLine("[CultureGuard:InvalidArguments] Input 'project' is required.")
-            Write-ReportOutput ''
-            exit 2
+        function Write-ActionOutputs {
+            param(
+                [AllowEmptyString()]
+                [string]$ReportPathValue,
+                [int]$CultureSpecificFailures
+            )
+            $safeCount = if ($CultureSpecificFailures -lt 0) { 0 } else { $CultureSpecificFailures }
+            Write-ActionOutput -Name 'report' -Value $ReportPathValue
+            Write-ActionOutput -Name 'culture-specific-failures' -Value ([string]$safeCount)
         }
 
-        if ([string]::IsNullOrWhiteSpace($env:CG_ACTION_PATH)) {
-            [Console]::Error.WriteLine('[CultureGuard:RunnerError] github.action_path is not set.')
-            Write-ReportOutput ''
+        . (Join-Path $env:CG_ACTION_PATH 'eng/action-summary.ps1')
+
+        if ([string]::IsNullOrWhiteSpace($env:CG_PROJECT)) {
+            [Console]::Error.WriteLine("[CultureGuard:InvalidArguments] Input 'project' is required.")
+            Write-ActionOutputs -ReportPathValue '' -CultureSpecificFailures 0
+            Write-ErrorSummary -ExitCode 2 -StatusDetail '' -DetailMessage "No JSON report was produced. Input 'project' is required. Check the step logs for details."
             exit 2
         }
 
         $toolProject = [System.IO.Path]::Combine($env:CG_ACTION_PATH, 'src', 'CultureGuard', 'CultureGuard.csproj')
         if (-not (Test-Path -LiteralPath $toolProject)) {
             [Console]::Error.WriteLine("[CultureGuard:ProjectNotFound] CultureGuard project not found at: $toolProject")
-            Write-ReportOutput ''
+            Write-ActionOutputs -ReportPathValue '' -CultureSpecificFailures 0
+            Write-ErrorSummary -ExitCode 2 -StatusDetail '' -DetailMessage 'No JSON report was produced. CultureGuard project was not found in the action checkout. Check the step logs for details.'
             exit 2
         }
 
@@ -83,14 +99,16 @@ runs:
 
         if ($buildExitCode -ne 0) {
             [Console]::Error.WriteLine("[CultureGuard:BuildFailed] Failed to build CultureGuard CLI from action source (exit code $buildExitCode).")
-            Write-ReportOutput ''
+            Write-ActionOutputs -ReportPathValue '' -CultureSpecificFailures 0
+            Write-ErrorSummary -ExitCode 2 -StatusDetail '' -DetailMessage ('No JSON report was produced. Failed to build CultureGuard CLI from action source (exit code `{0}`). Check the step logs for details.' -f $buildExitCode)
             exit 2
         }
 
         $toolDll = [System.IO.Path]::Combine($buildDir, 'CultureGuard.dll')
         if (-not (Test-Path -LiteralPath $toolDll)) {
             [Console]::Error.WriteLine("[CultureGuard:BuildFailed] CultureGuard.dll was not produced at: $toolDll")
-            Write-ReportOutput ''
+            Write-ActionOutputs -ReportPathValue '' -CultureSpecificFailures 0
+            Write-ErrorSummary -ExitCode 2 -StatusDetail '' -DetailMessage 'No JSON report was produced. CultureGuard.dll was not produced by the action build. Check the step logs for details.'
             exit 2
         }
 
@@ -114,10 +132,39 @@ runs:
         & dotnet $toolDll @cliArgs
         $exitCode = $LASTEXITCODE
 
-        if (Test-Path -LiteralPath $reportPath) {
-            Write-ReportOutput $reportPath
-        } else {
-            Write-ReportOutput ''
+        if (-not (Test-Path -LiteralPath $reportPath)) {
+            Write-ActionOutputs -ReportPathValue '' -CultureSpecificFailures 0
+            if ($exitCode -eq 2) {
+                Write-ErrorSummary -ExitCode $exitCode -StatusDetail '' -DetailMessage 'No JSON report was produced. CultureGuard exited with a tool, build, or configuration error. Check the step logs for details.'
+            } else {
+                Write-ErrorSummary -ExitCode $exitCode -StatusDetail 'missing report' -DetailMessage 'No JSON report was produced. Check the step logs for details.'
+            }
+            exit $exitCode
         }
+
+        $parsedReport = $null
+        $cultureDependentCount = $null
+        try {
+            $rawJson = [System.IO.File]::ReadAllText($reportPath, [System.Text.Encoding]::UTF8)
+            if (-not [string]::IsNullOrWhiteSpace($rawJson)) {
+                $parsedReport = $rawJson | ConvertFrom-Json
+                if ($null -ne $parsedReport -and $null -ne $parsedReport.PSObject.Properties['summary'] -and $null -ne $parsedReport.summary) {
+                    $cultureDependentCount = Get-IntProperty -Object $parsedReport.summary -Name 'cultureDependent'
+                }
+            }
+        }
+        catch {
+            $parsedReport = $null
+            $cultureDependentCount = $null
+        }
+
+        if ($null -eq $parsedReport -or $null -eq $cultureDependentCount -or $cultureDependentCount -lt 0) {
+            Write-ActionOutputs -ReportPathValue $reportPath -CultureSpecificFailures 0
+            Write-ErrorSummary -ExitCode $exitCode -StatusDetail 'unreadable report' -DetailMessage 'A report file was written, but the CultureGuard JSON summary could not be parsed. Check the step logs for details.'
+            exit $exitCode
+        }
+
+        Write-ActionOutputs -ReportPathValue $reportPath -CultureSpecificFailures $cultureDependentCount
+        Write-ReportSummary -ExitCode $exitCode -Report $parsedReport -CultureDependentCount $cultureDependentCount
 
         exit $exitCode

@@ -100,6 +100,8 @@ Run only trusted projects. Builds and tests execute code with your permissions. 
 
 This repository ships a composite GitHub Action at the root ([`action.yml`](https://github.com/menes97/CultureGuard/blob/main/action.yml)) that builds CultureGuard directly from the action checkout (`github.action_path`) using `pwsh` on both Linux and Windows runners, with no public NuGet package dependency.
 
+### Released `v0.5.0-preview.1`
+
 ```yaml
 steps:
   - uses: actions/checkout@v4
@@ -121,8 +123,31 @@ steps:
 ```
 
 - **Inputs:** `project` (required), `cultures` (optional, defaults to `en-US,tr-TR,de-DE,ar-SA,th-TH`, an explicit list replaces the defaults), `framework` (optional target framework moniker).
-- **Outputs:** `report` — path to the generated JSON report file (populated even when findings cause exit code `1`; empty if an error occurs before report generation).
+- **Outputs (`v0.5.0-preview.1`):** `report` — path to the generated JSON report file (populated even when findings cause exit code `1`; empty if an error occurs before report generation).
 - **Exit codes:** Propagates CultureGuard's exit code directly (`0` clean, `1` findings, `2` configuration/build/runner error).
+
+### 0.6 development preview
+
+These additions are unreleased.
+
+- **Job summary** shows the outcome, up to 20 culture-dependent tests and up to 32 cultures per list. Test names and inputs appear as single-line code spans. The JSON report contains the full results.
+- **`culture-specific-failures`** returns the count in `summary.cultureDependent`. It also returns `0` when no valid report exists, so check the step outcome to establish success. The CLI exit codes and `report` output are unchanged.
+
+Once these changes reach `main`, use this example or pin the commit containing the action.
+
+```yaml
+- id: cultureguard
+  uses: menes97/CultureGuard@main
+  with:
+    project: tests/MyApp.Tests/MyApp.Tests.csproj
+    framework: net8.0
+- if: always()
+  shell: pwsh
+  run: |
+    Write-Output "Culture-specific failures: $env:COUNT"
+  env:
+    COUNT: ${{ steps.cultureguard.outputs.culture-specific-failures }}
+```
 
 ## Read the result
 

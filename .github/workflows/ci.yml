@@ -51,12 +51,14 @@ jobs:
         shell: pwsh
         env:
           REPORT_PATH: ${{ steps.action-pass.outputs.report }}
+          CULTURE_FAILURES: ${{ steps.action-pass.outputs.culture-specific-failures }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ([string]::IsNullOrWhiteSpace($env:REPORT_PATH) -or -not (Test-Path -LiteralPath $env:REPORT_PATH)) {
             throw "Expected action report file at '$env:REPORT_PATH'."
           }
           $report = Get-Content -LiteralPath $env:REPORT_PATH -Raw | ConvertFrom-Json
+          if ($env:CULTURE_FAILURES -cne '0') { throw 'Expected zero culture-specific failures.' }
           if (($report.cultures -join ',') -ne 'en-US,tr-TR,de-DE,ar-SA,th-TH') {
             throw "Unexpected default cultures in the GitHub Action report."
           }
@@ -76,6 +78,7 @@ jobs:
         env:
           STEP_OUTCOME: ${{ steps.action-findings.outcome }}
           REPORT_PATH: ${{ steps.action-findings.outputs.report }}
+          CULTURE_FAILURES: ${{ steps.action-findings.outputs.culture-specific-failures }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:STEP_OUTCOME -ne 'failure') {
@@ -85,6 +88,7 @@ jobs:
             throw "Expected findings report file at '$env:REPORT_PATH'."
           }
           $report = Get-Content -LiteralPath $env:REPORT_PATH -Raw | ConvertFrom-Json
+          if ($env:CULTURE_FAILURES -cne [string]$report.summary.cultureDependent) { throw 'Failure count did not match the JSON report.' }
           if ($report.targetFramework -ne 'net8.0' -or $report.summary.cultureDependent -lt 1) {
             throw "Unexpected findings report: tfm=$($report.targetFramework), cultureDependent=$($report.summary.cultureDependent)"
           }
@@ -100,6 +104,7 @@ jobs:
         env:
           STEP_OUTCOME: ${{ steps.action-error.outcome }}
           REPORT_PATH: ${{ steps.action-error.outputs.report }}
+          CULTURE_FAILURES: ${{ steps.action-error.outputs.culture-specific-failures }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:STEP_OUTCOME -ne 'failure') {
@@ -108,3 +113,7 @@ jobs:
           if (-not [string]::IsNullOrWhiteSpace($env:REPORT_PATH)) {
             throw "Expected empty report path on configuration error, got '$env:REPORT_PATH'."
           }
+          if ($env:CULTURE_FAILURES -cne '0') { throw 'Expected zero count on tool error.' }
+      - name: Check summary formatting in an isolated file
+        shell: pwsh
+        run: ./eng/check-action-summary.ps1
