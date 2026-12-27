@@ -5,6 +5,8 @@
 .idea/
 .vscode/
 artifacts/
+.sonarqube/
+.scannerwork/
 *.user
 *.suo
 *.trx
