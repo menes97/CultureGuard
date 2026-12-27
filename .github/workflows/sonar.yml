@@ -12,10 +12,16 @@ permissions:
 jobs:
   analyze:
     if: >-
-      vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' &&
+      github.repository == 'menes97/CultureGuard' &&
       github.actor != 'dependabot[bot]' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: menes97_CultureGuard
+      ORGANIZATION: menes97
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,16 +34,13 @@ jobs:
             8.0.x
             10.0.x
       - run: dotnet tool install dotnet-sonarscanner --tool-path "$RUNNER_TEMP/sonar" --version 12.2.0
+      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          project-key: ${{ env.PROJECT }}
       - name: Begin analysis
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
-          PROJECT: ${{ vars.SONAR_PROJECT_KEY }}
         run: |
-          : "${SONAR_TOKEN:?Configure the SONAR_TOKEN repository secret}"
+          : "${SONAR_TOKEN:?SonarQube OIDC authentication failed}"
           "$RUNNER_TEMP/sonar/dotnet-sonarscanner" begin /o:"$ORGANIZATION" /k:"$PROJECT" /d:sonar.host.url=https://sonarcloud.io /d:sonar.token="$SONAR_TOKEN"
       - run: dotnet build CultureGuard.sln --no-incremental
       - name: Upload analysis
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: '"$RUNNER_TEMP/sonar/dotnet-sonarscanner" end /d:sonar.token="$SONAR_TOKEN"'
