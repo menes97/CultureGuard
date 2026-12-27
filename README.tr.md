@@ -28,16 +28,16 @@ Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. 
 
 **Tayland takvimi kontrolü.** `0.4.0-preview.1` sürümü varsayılan kültürlere `th-TH` ekler. Tayland'ın standart Budist takviminde `new DateTime(2016, 1, 1).ToString("yyyy-MM-dd")` sonucu `2559-01-01` olur. Miladi tarih bekleyen bir test böylece eksik bir biçim sağlayıcısını ortaya çıkarabilir.
 
-NuGet’teki `0.6.0-preview.1` ön sürümü ve `v0.6.0-preview.1` etiketli GitHub Action varsayılan olarak beş kültür kullanır: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Özel bir liste için `--cultures` verebilirsiniz. Belirttiğiniz liste varsayılanların yerini alır.
+NuGet’teki `0.7.0-preview.1` ön sürümü ve `v0.7.0-preview.1` etiketli GitHub Action varsayılan olarak beş kültür kullanır: `en-US,tr-TR,de-DE,ar-SA,th-TH`. Özel bir liste için `--cultures` verebilirsiniz. Belirttiğiniz liste varsayılanların yerini alır.
 
-.NET 10 SDK ile [CultureGuard 0.6.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.6.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
+.NET 10 SDK ile [CultureGuard 0.7.0-preview.1 paketini NuGet’ten](https://www.nuget.org/packages/CultureGuard/0.7.0-preview.1) kurup güvendiğiniz bir test projesinde çalıştırın.
 
 ```sh
-dotnet tool install --global CultureGuard --version 0.6.0-preview.1
+dotnet tool install --global CultureGuard --version 0.7.0-preview.1
 cultureguard Testlerim/Testlerim.csproj --lang tr
 ```
 
-Tek seferlik deneme için `dnx CultureGuard@0.6.0-preview.1 Testlerim/Testlerim.csproj --lang tr` komutunu kullanın.
+Tek seferlik deneme için `dnx CultureGuard@0.7.0-preview.1 Testlerim/Testlerim.csproj --lang tr` komutunu kullanın.
 
 Aracı yalnızca bu klasöre kurmak için `--global` yerine `--tool-path ./tools` kullanın ve `./tools/cultureguard` komutunu çalıştırın.
 
@@ -65,13 +65,13 @@ Test projesinin gerektirdiği .NET SDK (örneğin `global.json` ile sabitlenen s
 
 Bir testin tek bir kültürde kırılması, sorunun doğrudan ürün kodunda olduğunu kanıtlamaz. Beklenen değeri oluşturan test kodunu da kontrol edin.
 
-## Yerel NuGet paketi (`0.6.0-preview.1`)
+## Yerel NuGet paketi (`0.7.0-preview.1`)
 
-GitHub Action, `0.6.0-preview.1` sürümünde iş özeti ve `culture-specific-failures` çıktısı sunuyor. NuGet aracının komutları, JSON şeması ve beş varsayılan kültürü korunuyor. GitHub özeti için iş akışında Action kullanın.
+CLI artık standart çıktıya yazılan JSON raporunu, yardım metnini, sürüm bilgisini ve hata mesajlarını asenkron olarak yazıp işlemin tamamlanmasını bekliyor. Sonuç analizinde koleksiyon işlemleri iyileştirildi. Komut seçenekleri, çıkış kodları, JSON şeması ve beş varsayılan kültür değişmedi.
 
 ```sh
 dotnet pack src/CultureGuard/CultureGuard.csproj -c Release -o artifacts/feed
-dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.6.0-preview.1
+dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/feed --version 0.7.0-preview.1
 ./artifacts/tools/cultureguard samples/CultureGuard.CultureProbe --lang tr
 ```
 
@@ -81,17 +81,17 @@ dotnet tool install CultureGuard --tool-path artifacts/tools --source artifacts/
 
 Depo kökündeki [`action.yml`](https://github.com/menes97/CultureGuard/blob/main/action.yml) bileşik GitHub Action'ı, herkese açık bir NuGet paketine ihtiyaç duymadan `github.action_path` içinden aracı derleyip Windows ve Linux üzerinde `pwsh` ile çalıştırır.
 
-### Yayımlanan `v0.6.0-preview.1`
+### Yayımlanan `v0.7.0-preview.1`
 
 ```yaml
 - id: cultureguard
-  uses: menes97/CultureGuard@v0.6.0-preview.1
+  uses: menes97/CultureGuard@v0.7.0-preview.1
   with:
     project: tests/MyApp.Tests/MyApp.Tests.csproj
     framework: net8.0
 ```
 
-Varsayılan olarak beş kültür (`en-US,tr-TR,de-DE,ar-SA,th-TH`) çalışır. `cultures` girdisi isteğe bağlıdır ve verildiğinde varsayılanların yerini alır. `v0.6.0-preview.1` sürümünde `outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
+Varsayılan olarak beş kültür (`en-US,tr-TR,de-DE,ar-SA,th-TH`) çalışır. `cultures` girdisi isteğe bağlıdır ve verildiğinde varsayılanların yerini alır. `v0.7.0-preview.1` sürümünde `outputs.report` üretilen JSON raporunun yolunu verir; CLI çıkış kodları (`0`, `1`, `2`) aynen iş akışına yansıtılır.
 
 ### İş özeti ve hata sayısı
 
@@ -104,7 +104,7 @@ Testler başarısız olduğunda da sayıyı okumak için `always()` kullanın.
 
 ```yaml
 - id: cultureguard
-  uses: menes97/CultureGuard@v0.6.0-preview.1
+  uses: menes97/CultureGuard@v0.7.0-preview.1
   with:
     project: tests/MyApp.Tests/MyApp.Tests.csproj
     framework: net8.0
