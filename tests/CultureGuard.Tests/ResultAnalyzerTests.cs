@@ -86,15 +86,15 @@ public sealed class ResultAnalyzerTests
 
         TestComparisonResult cultureDep = Assert.Single(report.Tests, t => t.Category == TestCategory.CultureDependent);
         Assert.Equal("id-theory-1", cultureDep.TestId);
-        Assert.Equal(new[] { "en-US" }, cultureDep.PassingCultures);
-        Assert.Equal(new[] { "tr-TR" }, cultureDep.FailingCultures);
+        Assert.Equal("en-US", Assert.Single(cultureDep.PassingCultures));
+        Assert.Equal("tr-TR", Assert.Single(cultureDep.FailingCultures));
         Assert.True(cultureDep.RerunCommands.ContainsKey("tr-TR"));
         Assert.Contains("-culture tr-TR", cultureDep.RerunCommands["tr-TR"]);
         Assert.Contains("-method Demo.T.Parse", cultureDep.RerunCommands["tr-TR"]);
 
         TestComparisonResult flaky = Assert.Single(report.Tests, t => t.Category == TestCategory.InconsistentOnRerun);
         Assert.Equal("id-flaky", flaky.TestId);
-        Assert.Equal(new[] { "tr-TR" }, flaky.InconsistentCultures);
+        Assert.Equal("tr-TR", Assert.Single(flaky.InconsistentCultures));
 
         StringWriter sw = new();
         TerminalReportWriter.Write(report, sw, verbose: true);
@@ -139,7 +139,7 @@ public sealed class ResultAnalyzerTests
         ]);
 
         IReadOnlyList<string> candidates = ResultAnalyzer.FindCultureDependentCandidateMethods([en, tr]);
-        Assert.Equal(new[] { "A.B.TurkishBug" }, candidates);
+        Assert.Equal("A.B.TurkishBug", Assert.Single(candidates));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class ResultAnalyzerTests
 
         IReadOnlyList<CultureRunResult> pass1 = [enPass1, trPass1, dePass1, arPass1];
         IReadOnlyList<string> candidates = ResultAnalyzer.FindCultureDependentCandidateMethods(pass1);
-        Assert.Equal(new[] { "Demo.T.Flaky", "Demo.T.Parse" }, candidates);
+        Assert.Equal<string>(["Demo.T.Flaky", "Demo.T.Parse"], candidates);
 
         IReadOnlyList<CultureRunResult> pass2 =
         [
@@ -235,13 +235,13 @@ public sealed class ResultAnalyzerTests
         Assert.All(theoryRows, row =>
         {
             Assert.Equal(TestCategory.CultureDependent, row.Category);
-            Assert.Equal(new[] { "en-US", "ar-SA" }, row.PassingCultures);
-            Assert.Equal(new[] { "tr-TR", "de-DE" }, row.FailingCultures);
+            Assert.Equal<string>(["en-US", "ar-SA"], row.PassingCultures);
+            Assert.Equal<string>(["tr-TR", "de-DE"], row.FailingCultures);
         });
 
         TestComparisonResult flaky = Assert.Single(report.Tests, t => t.MethodName == "Flaky");
         Assert.Equal(TestCategory.InconsistentOnRerun, flaky.Category);
-        Assert.Equal(new[] { "tr-TR" }, flaky.InconsistentCultures);
+        Assert.Equal("tr-TR", Assert.Single(flaky.InconsistentCultures));
         Assert.Equal(TestOutcome.Fail, flaky.ResultsByCulture["tr-TR"].Pass1Outcome);
         Assert.Equal(TestOutcome.Pass, flaky.ResultsByCulture["tr-TR"].Pass2Outcome);
     }
@@ -333,8 +333,8 @@ public sealed class ResultAnalyzerTests
         Assert.All(parseRows, r =>
         {
             Assert.Equal(TestCategory.CultureDependent, r.Category);
-            Assert.Equal(new[] { "en-US" }, r.PassingCultures);
-            Assert.Equal(new[] { "tr-TR" }, r.FailingCultures);
+            Assert.Equal("en-US", Assert.Single(r.PassingCultures));
+            Assert.Equal("tr-TR", Assert.Single(r.FailingCultures));
         });
 
         List<TestComparisonResult> strRows = report.Tests
@@ -443,7 +443,7 @@ public sealed class ResultAnalyzerTests
         }
 
         IReadOnlyList<string> candidates = ResultAnalyzer.FindCultureDependentCandidateMethods(pass1);
-        Assert.Equal(new[] { "Perfolizer.Tests.ModalityDetectorTests.CloseModesTest" }, candidates);
+        Assert.Equal("Perfolizer.Tests.ModalityDetectorTests.CloseModesTest", Assert.Single(candidates));
 
         CultureGuardReport report = ResultAnalyzer.Analyze(SampleMetadata, options, cultures, pass1, []);
 
@@ -453,8 +453,8 @@ public sealed class ResultAnalyzerTests
         Assert.Equal(2, report.Summary.AmbiguousMatch);
 
         TestComparisonResult failingEntry = Assert.Single(report.Tests, t => t.Category == TestCategory.CultureDependent);
-        Assert.Equal(new[] { "ar-SA" }, failingEntry.FailingCultures);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE" }, failingEntry.NotRunCultures);
+        Assert.Equal("ar-SA", Assert.Single(failingEntry.FailingCultures));
+        Assert.Equal<string>(["en-US", "tr-TR", "de-DE"], failingEntry.NotRunCultures);
         Assert.True(failingEntry.RerunCommands.ContainsKey("ar-SA"));
     }
 
@@ -495,8 +495,8 @@ public sealed class ResultAnalyzerTests
 
         TestComparisonResult failingRow = Assert.Single(report.Tests, t => t.Category == TestCategory.CultureDependent);
         Assert.Contains("0,01", failingRow.DisplayName);
-        Assert.Equal(new[] { "en-US" }, failingRow.FailingCultures);
-        Assert.Equal(new[] { "tr-TR", "de-DE", "ar-SA" }, failingRow.PassingCultures);
+        Assert.Equal("en-US", Assert.Single(failingRow.FailingCultures));
+        Assert.Equal<string>(["tr-TR", "de-DE", "ar-SA"], failingRow.PassingCultures);
     }
 
     private static string BuildPerfolizerStyleXml(

@@ -297,8 +297,8 @@ public sealed class TrxParserTests
 
         TestComparisonResult cultureDep = Assert.Single(report.Tests, t => t.Category == TestCategory.CultureDependent);
         Assert.Equal("Decimal_Parse", cultureDep.MethodName);
-        Assert.Equal(new[] { "en-US" }, cultureDep.PassingCultures);
-        Assert.Equal(new[] { "tr-TR" }, cultureDep.FailingCultures);
+        Assert.Equal("en-US", Assert.Single(cultureDep.PassingCultures));
+        Assert.Equal("tr-TR", Assert.Single(cultureDep.FailingCultures));
         Assert.True(cultureDep.RerunCommands.ContainsKey("tr-TR"));
         string command = cultureDep.RerunCommands["tr-TR"];
         Assert.StartsWith("cultureguard ", command);

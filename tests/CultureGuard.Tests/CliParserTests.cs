@@ -6,6 +6,8 @@ namespace CultureGuard.Tests;
 
 public sealed class CliParserTests
 {
+    private static readonly string[] ExpectedDefaultCultures = ["en-US", "tr-TR", "de-DE", "ar-SA", "th-TH"];
+
     [Fact]
     public void Parse_NoArgs_ShowsHelpInEnglishByDefault()
     {
@@ -22,7 +24,7 @@ public sealed class CliParserTests
 
         Assert.False(options.ShowHelp);
         Assert.Equal("MyTests.csproj", options.ProjectPath);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, options.Cultures);
+        Assert.Equal(ExpectedDefaultCultures, options.Cultures);
         Assert.Equal("Debug", options.Configuration);
         Assert.Equal(CliLanguage.En, options.Language);
         Assert.False(options.NoBuild);
@@ -48,7 +50,7 @@ public sealed class CliParserTests
         ]);
 
         Assert.Equal("Sample.csproj", options.ProjectPath);
-        Assert.Equal(new[] { "en-US", "tr-TR" }, options.Cultures);
+        Assert.Equal<string>(["en-US", "tr-TR"], options.Cultures);
         Assert.Equal("Release", options.Configuration);
         Assert.Equal("net10.0", options.TargetFramework);
         Assert.Equal("out/report.json", options.JsonOutputPath);
@@ -68,11 +70,11 @@ public sealed class CliParserTests
     {
         CliOptions spaceForm = CliParser.Parse(["Sample.csproj", "--lang", rawLang]);
         Assert.Equal(expected, spaceForm.Language);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, spaceForm.Cultures);
+        Assert.Equal(ExpectedDefaultCultures, spaceForm.Cultures);
 
         CliOptions equalsForm = CliParser.Parse(["Sample.csproj", $"--lang={rawLang}"]);
         Assert.Equal(expected, equalsForm.Language);
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, equalsForm.Cultures);
+        Assert.Equal(ExpectedDefaultCultures, equalsForm.Cultures);
     }
 
     [Theory]

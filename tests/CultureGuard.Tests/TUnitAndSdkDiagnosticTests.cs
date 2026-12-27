@@ -368,16 +368,15 @@ public sealed class TUnitAndSdkDiagnosticTests
             treeNodeFilter: null);
 
         Assert.Equal("dotnet", fileName);
-        Assert.Equal(
-            new[]
-            {
+        Assert.Equal<string>(
+            [
                 "D:\\demo\\NCalc.Tests.dll",
                 "--report-trx",
                 "--report-trx-filename",
                 "results.trx",
                 "--results-directory",
                 "D:\\tmp\\results"
-            },
+            ],
             args);
 
         (string filteredFile, List<string> filteredArgs) = CultureGuardOrchestrator.BuildTUnitMtpInvocation(

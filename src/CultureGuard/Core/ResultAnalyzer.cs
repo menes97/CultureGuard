@@ -350,7 +350,7 @@ public static class ResultAnalyzer
         CliOptions options,
         string fullyQualifiedMethodName,
         TestCategory category,
-        IReadOnlyList<string> failingCultures,
+        List<string> failingCultures,
         IReadOnlyList<string> inconsistentCultures,
         IReadOnlyList<string> allCultures)
     {
@@ -508,7 +508,7 @@ public static class ResultAnalyzer
         return sb.ToString();
     }
 
-    private static IReadOnlyList<(string Key, ParsedTestResult Test)> IndexRunTests(
+    private static List<(string Key, ParsedTestResult Test)> IndexRunTests(
         IReadOnlyList<ParsedTestResult> tests,
         string? culture,
         IReadOnlySet<ExactRawIdentity>? promotedExactIdentities = null)

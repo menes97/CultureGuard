@@ -1,5 +1,7 @@
 # CultureGuard
 
+[![Kalite kontrolü](https://sonarcloud.io/api/project_badges/measure?project=menes97_CultureGuard&metric=alert_status)](https://sonarcloud.io/project/overview?id=menes97_CultureGuard) [![Bakım kolaylığı](https://sonarcloud.io/api/project_badges/measure?project=menes97_CultureGuard&metric=sqale_rating)](https://sonarcloud.io/project/overview?id=menes97_CultureGuard) [![Güvenlik](https://sonarcloud.io/api/project_badges/measure?project=menes97_CultureGuard&metric=security_rating)](https://sonarcloud.io/project/overview?id=menes97_CultureGuard)
+
 Aynı .NET testlerini farklı kültürlerde ayrı süreçlerde çalıştırır. Örneğin `"file".ToUpper()` Türkçe ortamda `FİLE` üretir. Test `FILE` bekliyorsa diğer kültürlerde geçip yalnızca Türkçede kırılabilir.
 
 ## Ana projelere alınan düzeltmeler

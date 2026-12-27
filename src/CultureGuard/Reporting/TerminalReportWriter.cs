@@ -249,8 +249,8 @@ public static class TerminalReportWriter
                 ? $"    Kırılanlar : {FormatCultureList(test.FailingCultures)}"
                 : $"    Failed     : {FormatCultureList(test.FailingCultures)}");
 
-            string? firstCulture = test.FailingCultures.FirstOrDefault();
-            if (firstCulture is not null && test.ResultsByCulture.TryGetValue(firstCulture, out CultureTestOutcome? outcome))
+            if (test.FailingCultures is [string firstCulture, ..] &&
+                test.ResultsByCulture.TryGetValue(firstCulture, out CultureTestOutcome? outcome))
             {
                 WriteFailureDetails(writer, firstCulture, outcome, tr);
             }

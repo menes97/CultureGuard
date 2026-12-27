@@ -8,6 +8,34 @@ namespace CultureGuard.Tests;
 
 public sealed class LocalizationAndPackagingTests
 {
+    private sealed class AsyncOnlyWriter : StringWriter
+    {
+        public override void WriteLine(string? value) =>
+            throw new InvalidOperationException("Synchronous output is not supported.");
+
+        public override async Task WriteLineAsync(string? value)
+        {
+            await Task.Yield();
+            base.WriteLine(value);
+        }
+    }
+
+    [Theory]
+    [InlineData("--version", 0)]
+    [InlineData("--help", 0)]
+    [InlineData("--unknown", 2)]
+    public async Task ProgramRun_WritesToAsyncOnlyStreams(string argument, int expectedExit)
+    {
+        using var stdout = new AsyncOnlyWriter();
+        using var stderr = new AsyncOnlyWriter();
+        int exit = await Program.RunAsync([argument], stdout, stderr, new FakeSimpleRunner(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expectedExit, exit);
+        Assert.NotEmpty((exit == 0 ? stdout : stderr).ToString());
+        Assert.Empty((exit == 0 ? stderr : stdout).ToString());
+    }
+
     private static string FindCultureGuardRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
@@ -112,7 +140,7 @@ public sealed class LocalizationAndPackagingTests
 
             string[] enCultures = enDoc.RootElement.GetProperty("cultures").EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
             string[] trCultures = trDoc.RootElement.GetProperty("cultures").EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
-            Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, enCultures);
+            Assert.Equal<string>(["en-US", "tr-TR", "de-DE", "ar-SA", "th-TH"], enCultures);
             Assert.Equal(enCultures, trCultures);
 
             Assert.Equal(

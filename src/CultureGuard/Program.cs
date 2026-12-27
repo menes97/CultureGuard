@@ -28,19 +28,19 @@ public static class Program
         }
         catch (CultureGuardException ex)
         {
-            WriteError(stderr, ex);
+            await WriteErrorAsync(stderr, ex);
             return 2;
         }
 
         if (options.ShowVersion)
         {
-            stdout.WriteLine($"CultureGuard {CliParser.ToolVersion}");
+            await stdout.WriteLineAsync($"CultureGuard {CliParser.ToolVersion}");
             return 0;
         }
 
         if (options.ShowHelp)
         {
-            stdout.WriteLine(CliParser.GetHelpText(options.Language));
+            await stdout.WriteLineAsync(CliParser.GetHelpText(options.Language));
             return 0;
         }
 
@@ -52,7 +52,7 @@ public static class Program
             bool jsonToStdout = string.Equals(options.JsonOutputPath, "-", StringComparison.Ordinal);
             if (jsonToStdout)
             {
-                stdout.WriteLine(JsonReportWriter.Serialize(report));
+                await stdout.WriteLineAsync(JsonReportWriter.Serialize(report));
             }
             else
             {
@@ -60,7 +60,7 @@ public static class Program
                 if (!string.IsNullOrWhiteSpace(options.JsonOutputPath))
                 {
                     JsonReportWriter.WriteToFile(report, options.JsonOutputPath);
-                    stdout.WriteLine(CliMessages.JsonReportWritten(options.Language, Path.GetFullPath(options.JsonOutputPath)));
+                    await stdout.WriteLineAsync(CliMessages.JsonReportWritten(options.Language, Path.GetFullPath(options.JsonOutputPath)));
                 }
             }
 
@@ -73,22 +73,22 @@ public static class Program
         }
         catch (CultureGuardException ex)
         {
-            WriteError(stderr, ex);
+            await WriteErrorAsync(stderr, ex);
             return 2;
         }
         catch (Exception ex)
         {
-            stderr.WriteLine($"[CultureGuard:UnexpectedError] {CliMessages.UnexpectedError(options.Language, ex.Message)}");
+            await stderr.WriteLineAsync($"[CultureGuard:UnexpectedError] {CliMessages.UnexpectedError(options.Language, ex.Message)}");
             return 2;
         }
     }
 
-    private static void WriteError(TextWriter stderr, CultureGuardException ex)
+    private static async Task WriteErrorAsync(TextWriter stderr, CultureGuardException ex)
     {
-        stderr.WriteLine($"[CultureGuard:{ex.Code}] {ex.Message}");
+        await stderr.WriteLineAsync($"[CultureGuard:{ex.Code}] {ex.Message}");
         if (!string.IsNullOrWhiteSpace(ex.Details))
         {
-            stderr.WriteLine(ex.Details);
+            await stderr.WriteLineAsync(ex.Details);
         }
     }
 }

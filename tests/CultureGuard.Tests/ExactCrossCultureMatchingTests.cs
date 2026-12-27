@@ -164,8 +164,8 @@ public sealed class ExactCrossCultureMatchingTests
         Assert.Equal(1, deterministicReport.Summary.CultureDependent);
         Assert.Equal(0, deterministicReport.Summary.AmbiguousMatch);
         TestComparisonResult det = Assert.Single(deterministicReport.Tests);
-        Assert.Equal(new[] { "tr-TR" }, det.FailingCultures);
-        Assert.Equal(new[] { "en-US", "de-DE", "ar-SA", "th-TH" }, det.PassingCultures);
+        Assert.Equal("tr-TR", Assert.Single(det.FailingCultures));
+        Assert.Equal<string>(["en-US", "de-DE", "ar-SA", "th-TH"], det.PassingCultures);
         Assert.Empty(det.NotRunCultures);
         Assert.Equal(TestOutcome.Fail, det.ResultsByCulture["tr-TR"].Pass2Outcome);
 
@@ -187,7 +187,7 @@ public sealed class ExactCrossCultureMatchingTests
         Assert.Equal(1, flakyReport.Summary.InconsistentOnRerun);
         Assert.Equal(0, flakyReport.Summary.AmbiguousMatch);
         TestComparisonResult flaky = Assert.Single(flakyReport.Tests);
-        Assert.Equal(new[] { "tr-TR" }, flaky.InconsistentCultures);
+        Assert.Equal("tr-TR", Assert.Single(flaky.InconsistentCultures));
         Assert.Equal(TestOutcome.Fail, flaky.ResultsByCulture["tr-TR"].Pass1Outcome);
         Assert.Equal(TestOutcome.Pass, flaky.ResultsByCulture["tr-TR"].Pass2Outcome);
     }
@@ -386,8 +386,8 @@ public sealed class ExactCrossCultureMatchingTests
 
         TestComparisonResult decRow = Assert.Single(report.Tests, t => t.TestId == "id-decimal");
         Assert.Equal(TestCategory.CultureDependent, decRow.Category);
-        Assert.Equal(new[] { "en-US" }, decRow.PassingCultures);
-        Assert.Equal(new[] { "tr-TR", "de-DE" }, decRow.FailingCultures);
+        Assert.Equal("en-US", Assert.Single(decRow.PassingCultures));
+        Assert.Equal<string>(["tr-TR", "de-DE"], decRow.FailingCultures);
     }
 
     [Fact]
@@ -406,7 +406,7 @@ public sealed class ExactCrossCultureMatchingTests
         ];
 
         IReadOnlyList<string> candidates = ResultAnalyzer.FindCultureDependentCandidateMethods(pass1);
-        Assert.Equal(new[] { "Demo.T.Decimal_Parse" }, candidates);
+        Assert.Equal("Demo.T.Decimal_Parse", Assert.Single(candidates));
 
         CultureGuardReport report = ResultAnalyzer.Analyze(
             MsTestMetadata,
@@ -421,8 +421,8 @@ public sealed class ExactCrossCultureMatchingTests
         Assert.Equal(0, report.Summary.AmbiguousMatch);
 
         TestComparisonResult row = Assert.Single(report.Tests);
-        Assert.Equal(new[] { "en-US", "ar-SA", "th-TH" }, row.PassingCultures);
-        Assert.Equal(new[] { "tr-TR", "de-DE" }, row.FailingCultures);
+        Assert.Equal<string>(["en-US", "ar-SA", "th-TH"], row.PassingCultures);
+        Assert.Equal<string>(["tr-TR", "de-DE"], row.FailingCultures);
         Assert.Empty(row.NotRunCultures);
     }
 

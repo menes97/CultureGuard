@@ -38,7 +38,7 @@ public sealed class EndToEndAcceptanceTests
 
         CultureGuardReport report = await orchestrator.ExecuteAsync(options, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, report.Cultures);
+        Assert.Equal<string>(["en-US", "tr-TR", "de-DE", "ar-SA", "th-TH"], report.Cultures);
         Assert.Equal(2, report.Summary.TotalTests);
         Assert.Equal(2, report.Summary.ComparisonEntries);
         Assert.Equal(0, report.Summary.CultureDependent);
@@ -119,8 +119,8 @@ public sealed class EndToEndAcceptanceTests
             // 1. Turkish-I failure: fails ONLY in tr-TR, passes in en-US, de-DE, ar-SA, th-TH
             JsonElement turkishBug = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "ToUpper_File_Expects_FILE_FailsInTurkish");
             Assert.Equal("CultureDependent", turkishBug.GetProperty("category").GetString());
-            Assert.Equal(new[] { "tr-TR" }, ReadStringArray(turkishBug.GetProperty("failingCultures")));
-            Assert.Equal(new[] { "en-US", "de-DE", "ar-SA", "th-TH" }, ReadStringArray(turkishBug.GetProperty("passingCultures")));
+            Assert.Equal("tr-TR", Assert.Single(ReadStringArray(turkishBug.GetProperty("failingCultures"))));
+            Assert.Equal<string>(["en-US", "de-DE", "ar-SA", "th-TH"], ReadStringArray(turkishBug.GetProperty("passingCultures")));
             JsonElement trDetails = turkishBug.GetProperty("resultsByCulture").GetProperty("tr-TR");
             Assert.Contains("FILE", trDetails.GetProperty("expected").GetString() ?? string.Empty);
             Assert.Contains("F\u0130LE", trDetails.GetProperty("actual").GetString() ?? string.Empty);
@@ -274,8 +274,8 @@ public sealed class EndToEndAcceptanceTests
             // 2. Turkish-I failure isolated to tr-TR.
             JsonElement turkishBug = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "ToUpper_File_Expects_FILE_FailsInTurkish");
             Assert.Equal("CultureDependent", turkishBug.GetProperty("category").GetString());
-            Assert.Equal(new[] { "tr-TR" }, ReadStringArray(turkishBug.GetProperty("failingCultures")));
-            Assert.Equal(new[] { "en-US", "de-DE", "ar-SA", "th-TH" }, ReadStringArray(turkishBug.GetProperty("passingCultures")));
+            Assert.Equal("tr-TR", Assert.Single(ReadStringArray(turkishBug.GetProperty("failingCultures"))));
+            Assert.Equal<string>(["en-US", "de-DE", "ar-SA", "th-TH"], ReadStringArray(turkishBug.GetProperty("passingCultures")));
 
             // 3. Invariant control passes everywhere.
             JsonElement invariantControl = Assert.Single(tests, t => t.GetProperty("methodName").GetString() == "ToUpperInvariant_File_Expects_FILE_PassesEverywhere");
@@ -340,7 +340,7 @@ public sealed class EndToEndAcceptanceTests
 
             TestComparisonResult flaky = Assert.Single(report.Tests, t => t.MethodName == "OptIn_Flaky_Control");
             Assert.Equal(TestCategory.InconsistentOnRerun, flaky.Category);
-            Assert.Equal(new[] { "tr-TR" }, flaky.InconsistentCultures);
+            Assert.Equal("tr-TR", Assert.Single(flaky.InconsistentCultures));
             Assert.Equal(TestOutcome.Fail, flaky.ResultsByCulture["tr-TR"].Pass1Outcome);
             Assert.Equal(TestOutcome.Pass, flaky.ResultsByCulture["tr-TR"].Pass2Outcome);
         }

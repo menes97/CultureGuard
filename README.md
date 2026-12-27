@@ -1,5 +1,7 @@
 # CultureGuard
 
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=menes97_CultureGuard&metric=alert_status)](https://sonarcloud.io/project/overview?id=menes97_CultureGuard) [![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=menes97_CultureGuard&metric=sqale_rating)](https://sonarcloud.io/project/overview?id=menes97_CultureGuard) [![Security](https://sonarcloud.io/api/project_badges/measure?project=menes97_CultureGuard&metric=security_rating)](https://sonarcloud.io/project/overview?id=menes97_CultureGuard)
+
 [![CI](https://github.com/menes97/CultureGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/menes97/CultureGuard/actions/workflows/ci.yml) · [Türkçe](https://github.com/menes97/CultureGuard/blob/main/README.tr.md) · [MIT](https://github.com/menes97/CultureGuard/blob/main/LICENSE)
 
 **Which of your .NET tests fail when the machine speaks Turkish?**

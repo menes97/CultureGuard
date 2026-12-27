@@ -882,7 +882,7 @@ public sealed class CultureGuardOrchestrator
 
     private static bool CoversCandidateCaseCounts(
         CultureRunResult runResult,
-        IReadOnlyDictionary<string, int>? expectedCounts)
+        Dictionary<string, int>? expectedCounts)
     {
         if (expectedCounts is null || expectedCounts.Count == 0)
         {

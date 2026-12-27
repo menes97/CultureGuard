@@ -14,7 +14,7 @@ public sealed class CultureValidatorTests
             ["en-us", "TR-TR", "de-DE", "ar-sa", "TH-th", "en-US"],
             _ => null);
 
-        Assert.Equal(new[] { "en-US", "tr-TR", "de-DE", "ar-SA", "th-TH" }, result);
+        Assert.Equal<string>(["en-US", "tr-TR", "de-DE", "ar-SA", "th-TH"], result);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public sealed class CultureValidatorTests
             ["invariant"],
             key => key == "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT" ? "1" : null);
 
-        Assert.Equal(new[] { "invariant" }, result);
+        Assert.Equal("invariant", Assert.Single(result));
     }
 
     [Fact]
