@@ -34,13 +34,21 @@ jobs:
             8.0.x
             10.0.x
       - run: dotnet tool install dotnet-sonarscanner --tool-path "$RUNNER_TEMP/sonar" --version 12.2.0
+      - run: dotnet tool install dotnet-coverage --tool-path "$RUNNER_TEMP/sonar" --version 18.12.0
       - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
         with:
           project-key: ${{ env.PROJECT }}
       - name: Begin analysis
         run: |
           : "${SONAR_TOKEN:?SonarQube OIDC authentication failed}"
-          "$RUNNER_TEMP/sonar/dotnet-sonarscanner" begin /o:"$ORGANIZATION" /k:"$PROJECT" /d:sonar.host.url=https://sonarcloud.io /d:sonar.token="$SONAR_TOKEN"
+          "$RUNNER_TEMP/sonar/dotnet-sonarscanner" begin /o:"$ORGANIZATION" /k:"$PROJECT" \
+            /d:sonar.host.url=https://sonarcloud.io /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml
       - run: dotnet build CultureGuard.sln --no-incremental
+      - name: Collect .NET test coverage
+        run: |
+          "$RUNNER_TEMP/sonar/dotnet-coverage" collect \
+            'dotnet test tests/CultureGuard.Tests/CultureGuard.Tests.csproj --no-build' \
+            -f xml -o coverage.xml
       - name: Upload analysis
         run: '"$RUNNER_TEMP/sonar/dotnet-sonarscanner" end /d:sonar.token="$SONAR_TOKEN"'

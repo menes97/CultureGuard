@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using CultureGuard.Cli;
 using CultureGuard.Core;
+using CultureGuard.Models;
 using Xunit;
 
 namespace CultureGuard.Tests;
@@ -34,6 +35,32 @@ public sealed class LocalizationAndPackagingTests
         Assert.Equal(expectedExit, exit);
         Assert.NotEmpty((exit == 0 ? stdout : stderr).ToString());
         Assert.Empty((exit == 0 ? stderr : stdout).ToString());
+    }
+
+    private sealed class FailingRunner(Exception failure) : IProcessRunner
+    {
+        public Task<ProcessRunResult> RunAsync(ProcessRunRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<ProcessRunResult>(failure);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProgramRun_ReportsRunnerErrorsToAsyncStderr(bool knownError)
+    {
+        Exception failure = knownError
+            ? new CultureGuardException(CultureGuardErrorCode.RunnerError, "Runner failed", "Missing SDK")
+            : new IOException("Pipe closed");
+        string project = Path.Combine(FindCultureGuardRoot(), "src", "CultureGuard", "CultureGuard.csproj");
+        using var stdout = new AsyncOnlyWriter();
+        using var stderr = new AsyncOnlyWriter();
+        int exit = await Program.RunAsync([project], stdout, stderr, new FailingRunner(failure),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Contains(knownError ? "[CultureGuard:RunnerError]" : "[CultureGuard:UnexpectedError]", stderr.ToString());
+        Assert.Contains(knownError ? "Missing SDK" : "Pipe closed", stderr.ToString());
     }
 
     private static string FindCultureGuardRoot()
@@ -95,6 +122,15 @@ public sealed class LocalizationAndPackagingTests
         try
         {
             FakePassingXunitRunner runner = new(fakeDll);
+
+            using var jsonOut = new AsyncOnlyWriter();
+            using var jsonErr = new AsyncOnlyWriter();
+            int jsonExit = await Program.RunAsync([fakeCsproj, "--no-build", "--json", "-"],
+                jsonOut, jsonErr, runner, TestContext.Current.CancellationToken);
+            Assert.Equal(0, jsonExit);
+            Assert.Empty(jsonErr.ToString());
+            using var stdoutReport = JsonDocument.Parse(jsonOut.ToString());
+            Assert.Equal(ResultAnalyzer.ReportSchemaVersion, stdoutReport.RootElement.GetProperty("schemaVersion").GetString());
 
             StringWriter enOut = new();
             StringWriter enErr = new();
